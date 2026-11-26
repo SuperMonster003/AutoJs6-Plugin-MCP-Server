@@ -13,6 +13,7 @@ evidence should only depend on these files.
 | `sse_resume.py` | Scenario: SSE resumption with `Last-Event-ID` mid-run and after the end, unknown ids (roadmap P9, SEP-1699) |
 | `ui_chain.py` | Scenario: the UI tools on the system Settings app, dump -> find -> click -> wait -> set_text -> scroll -> back (roadmap P3.2 / P9) |
 | `screenshot_rate.py` | Scenario: 31 captures in a row, the 31st `RATE_LIMITED` with `retryAfterMs`, then a capture after the wait (roadmap P6 / P9) |
+| `consent_cooldown.py` | Scenario: the screen capture consent cooldown (AutoJs6 issues roadmap P24, D20) while the AutoJs6 accessibility service is unavailable: the first `screen_capture` shows the consent dialog, which is denied on the phone (`--mode deny`) or left until the host withdraws it after 60 s (`--mode timeout`); an immediate second call of the same MCP session is refused within seconds with `retryAfterMs` and shows no dialog, another MCP session of the same client still gets the dialog, and after the window the first session gets it again. Dialogs are detected from the resumed activities in `dumpsys`; a bound accessibility service is rebound at the end |
 | `token_rotation.py` | Scenario: lifecycle S5, the token rotated on the settings page while a session is live (roadmap P6 / P9) |
 | `lifecycle.py` | Scenario: the P6 lifecycle matrix S1 - S6 with kills from adb and `ACTION:` prompts for the on-screen steps (roadmap P6 / P9) |
 | `privileged.py` | Scenario: `device_ensure_accessibility` while the AutoJs6 accessibility service is off (the host's root, secure settings or Shizuku strategy), then `shell_exec id` without and with `root: true`; reports only the uid names (roadmap P3.4 / P9) |
@@ -118,6 +119,8 @@ py tools/evidence/sse_resume.py --serial <serial>
 py tools/evidence/bridge_reopen.py --serial <serial> --bridge "node ../AutoJs6-MCP-Bridge/dist/cli.js"
 py tools/evidence/ui_chain.py --serial <serial>
 py tools/evidence/screenshot_rate.py --serial <serial>
+py tools/evidence/consent_cooldown.py --serial <serial> --mode timeout   # nobody touches the phone
+py tools/evidence/consent_cooldown.py --serial <serial> --mode deny   # deny the first screen capture dialog on the phone
 py tools/evidence/token_rotation.py --serial <serial>   # then rotate the token on the settings page
 py tools/evidence/lifecycle.py --serial <serial> [--only S1 S2 ...]   # follow the ACTION lines on stderr
 py tools/evidence/privileged.py --serial <serial>   # switch the Shell group and "Allow root" on when asked
