@@ -137,8 +137,9 @@ class EventStream:
 
 
 class McpClient:
-    def __init__(self, url: str, token: str, client_name: str = "autojs6-evidence", client_version: str = "1.0",
+    def __init__(self, url: str, token: str | None, client_name: str = "autojs6-evidence", client_version: str = "1.0",
                  timeout: float = 60.0):
+        """A None token sends no Authorization header (a LAN client while the token is off, roadmap P26.5)."""
         self.url = url
         self._token = token
         self.client_name = client_name
@@ -162,8 +163,9 @@ class McpClient:
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream",
-            "Authorization": f"Bearer {self._token}",
         }
+        if self._token is not None:
+            headers["Authorization"] = f"Bearer {self._token}"
         if self.session_id:
             headers["Mcp-Session-Id"] = self.session_id
         if self.protocol_version:

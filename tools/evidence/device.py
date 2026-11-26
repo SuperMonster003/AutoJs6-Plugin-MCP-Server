@@ -11,6 +11,8 @@ Rules shared by every scenario (see README.md):
 """
 from __future__ import annotations
 
+import base64
+import json
 import os
 import re
 import subprocess
@@ -43,7 +45,7 @@ def progress(message: str) -> None:
 
 def scrub(text: str, secret: str | None = None) -> str:
     """Removes token-like values from adb output before it is shown anywhere."""
-    text = re.sub(r"(mcpEvidenceToken=|token: )\S+", r"\1<redacted>", text)
+    text = re.sub(r"(mcpEvidenceToken=|mcpEvidenceClientConfig=|token: )\S+", r"\1<redacted>", text)
     return text.replace(secret, "<redacted>") if secret else text
 
 
@@ -160,12 +162,12 @@ class Device:
         package = self.package(PLUGIN_PACKAGE)
         return bool(package and package["debuggable"])
 
-    def _helper(self, method: str, argument: str, value: str) -> str:
+    def _helper(self, method: str, argument: str, value: str, *extra: str) -> str:
         if not self.has_debug_plugin_helpers():
             raise DeviceError("EvidenceHelperTest requires the plugin debug build and its matching androidTest APK; "
                               "do not run the debug test APK against a release build. For release evidence, use "
                               "AUTOJS6_MCP_TOKEN or developer-mode dumpsys and confirm pairing on the phone")
-        out = self.shell("am", "instrument", "-w", "-r", "-e", argument, value, "-e", "class",
+        out = self.shell("am", "instrument", "-w", "-r", "-e", argument, value, *extra, "-e", "class",
                          f"{EVIDENCE_HELPER}#{method}", PLUGIN_TEST_RUNNER, timeout=120)
         # INSTRUMENTATION_CODE is -1 even after a failure, so only the JUnit summary counts.
         if "OK (1 test)" not in out or "FAILURES" in out:
@@ -201,9 +203,9 @@ class Device:
         raise DeviceError("no token source worked: install the plugin debug build and its matching androidTest APK, switch developer mode on, "
                           "or set AUTOJS6_MCP_TOKEN")
 
-    def pre_pair(self, client_name: str) -> str:
-        """Records `client_name` as paired over loopback and returns the fingerprint the gate derives."""
-        out = self._helper("pairClient", "mcpEvidencePair", client_name)
+    def pre_pair(self, client_name: str, address_class: str = "loopback") -> str:
+        """Records `client_name` as paired over loopback (or `lan`: over the LAN with the token) and returns the fingerprint the gate derives."""
+        out = self._helper("pairClient", "mcpEvidencePair", client_name, "-e", "mcpEvidencePairClass", address_class)
         match = re.search(r"mcpEvidencePair=([0-9a-f]{24})", out)
         if not match:
             raise DeviceError("EvidenceHelperTest#pairClient reported no fingerprint")
@@ -215,6 +217,37 @@ class Device:
 
     def revoke_pairing(self, fingerprint: str) -> None:
         self._helper("revokePairing", "mcpEvidenceRevoke", fingerprint)
+
+    def revoke_clients(self, *names: str) -> int:
+        """Removes every pairing of these client names (any address class or source address); returns how many."""
+        out = self._helper("revokeClients", "mcpEvidenceRevokeClient", ",".join(names))
+        match = re.search(r"mcpEvidenceRevokeClient=(\d+)", out)
+        if not match:
+            raise DeviceError("EvidenceHelperTest#revokeClients reported no count")
+        return int(match.group(1))
+
+    def set_lan_access(self, scope: str, require_token: bool) -> tuple[str, bool]:
+        """Sets the listener scope (`loopback` / `lan`) and the LAN token switch (roadmap P26.5); returns the previous pair. Restarts the plugin package."""
+        out = self._helper("setLanAccess", "mcpEvidenceLan", f"{scope}:{'true' if require_token else 'false'}")
+        match = re.search(r"mcpEvidenceLan=(loopback|lan):(true|false)", out)
+        if not match:
+            raise DeviceError("EvidenceHelperTest#setLanAccess reported no previous value")
+        return match.group(1), match.group(2) == "true"
+
+    def client_config(self, endpoint: str) -> dict:
+        """The generic client configuration the settings page copies for `endpoint` (roadmap P26.2), parsed. It may hold the token: keep it in memory."""
+        out = self._helper("clientConfig", "mcpEvidenceClientConfig", endpoint)
+        match = re.search(r"mcpEvidenceClientConfig=([A-Za-z0-9+/=]+)", out)
+        if not match:
+            raise DeviceError("EvidenceHelperTest#clientConfig reported no configuration")
+        return json.loads(base64.b64decode(match.group(1)).decode("utf-8"))
+
+    def start_server(self) -> None:
+        """`START_SERVER` through adb (the component is guarded by DUMP, which adb shell holds)."""
+        self.shell("am", "start-foreground-service", "-n", PLUGIN_SERVICE, "-a", f"{PLUGIN_PACKAGE}.action.START_SERVER")
+
+    def stop_server(self) -> None:
+        self.shell("am", "start-foreground-service", "-n", PLUGIN_SERVICE, "-a", f"{PLUGIN_PACKAGE}.action.STOP_SERVER", check=False)
 
     def set_shared_storage_read(self, enabled: bool) -> bool:
         """Sets the "Allow reading shared storage" switch (roadmap P11 D26); returns the previous value. Restarts the plugin package."""
