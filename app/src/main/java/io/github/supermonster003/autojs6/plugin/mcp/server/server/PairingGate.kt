@@ -22,24 +22,57 @@ enum class AddressClass(val id: String) {
                 LAN
             }
         }
+
+        /**
+         * The source address a client on the local network is paired by while the bearer token is
+         * off for LAN connections (roadmap P26.5, Q155 = A): the IP literal of [remoteAddress],
+         * lowercase, without brackets, zone, or the IPv4-mapped prefix. Null for loopback, empty,
+         * and unknown sources, which keep needing the token.
+         */
+        fun lanPeerAddress(remoteAddress: String?): String? {
+            val raw = remoteAddress?.trim()?.lowercase()?.removePrefix("[")?.removeSuffix("]").orEmpty()
+            val address = raw.removePrefix("::ffff:").substringBefore('%')
+            if (address.isEmpty() || !isIpLiteral(address)) return null
+            if (address == "::" || address == "0.0.0.0" || address == "0:0:0:0:0:0:0:0") return null
+            if (address == "0:0:0:0:0:0:0:1" || ofRemoteHost(address) != LAN) return null
+            return address
+        }
+
+        private fun isIpLiteral(text: String): Boolean = if (':' in text) {
+            text.all { it in '0'..'9' || it in 'a'..'f' || it == ':' || it == '.' }
+        } else {
+            val parts = text.split('.')
+            parts.size == 4 && parts.all { part -> part.length in 1..3 && part.all { it in '0'..'9' } && part.toInt() <= 255 }
+        }
     }
 }
 
 /**
- * The client as the gate sees it. [fingerprint] is derived from the name and the address class
- * only: the bearer token has already been verified by then, and rotating it must not undo a
- * pairing (roadmap P2.2); the version is informational because clients update often.
+ * The client as the gate sees it. With the bearer token verified, [fingerprint] is derived from
+ * the name and the address class only: the token already proves who connects, and rotating it
+ * must not undo a pairing (roadmap P2.2); the version is informational because clients update
+ * often.
+ *
+ * A LAN client that connected without the token (the "require access token for LAN connections"
+ * switch is off, roadmap P26.5, Q155 = A) also carries its source [address]: a client name is no
+ * secret, so the pairing is bound to the computer's address as well, and every method except
+ * `initialize` needs it. A client paired with the token confirms each address once more.
  */
 data class ClientIdentity(
     val name: String,
     val version: String?,
     val addressClass: AddressClass,
+    val address: String? = null,
 ) {
 
-    val fingerprint: String = PairingGate.fingerprintOf(name, addressClass)
+    val fingerprint: String = PairingGate.fingerprintOf(name, addressClass, address)
+
+    /** True for a tokenless LAN client, paired by name and source address. */
+    val addressBound: Boolean
+        get() = address != null
 }
 
-/** A client the user confirmed on the phone. */
+/** A client the user confirmed on the phone; [address] is set for a pairing made without the token. */
 data class PairedClient(
     val fingerprint: String,
     val name: String,
@@ -47,6 +80,7 @@ data class PairedClient(
     val addressClass: AddressClass,
     val firstPairedAt: Long,
     val lastSeenAt: Long,
+    val address: String? = null,
 )
 
 /** A confirmation the phone is waiting for. */
@@ -82,8 +116,10 @@ interface PairedClientRepository {
 /**
  * The first-use pairing state machine (roadmap P2.2), pure Kotlin.
  *
- * An unpaired client may initialize and list tools, resources, and prompts. Its first gated call
- * (`tools/call`, `resources/read`, `resources/subscribe`, `prompts/get`) creates a pairing request
+ * An unpaired client may initialize and list tools, resources, and prompts; an unpaired tokenless
+ * LAN client ([ClientIdentity.addressBound]) may only initialize. Its first gated call (`tools/call`,
+ * `resources/read`, `resources/subscribe`, `prompts/get`, or any method but `initialize` for an
+ * address-bound client) creates a pairing request
  * that the phone must confirm within [windowMs]; until then every gated call answers
  * [PairingDecision.Required]. A denial or a timeout puts the client into a [cooldownMs] cooldown
  * with [PairingDecision.Denied]; afterwards the next gated call may ask again. A confirmation
@@ -117,7 +153,9 @@ class PairingGate(
 
     fun now(): Long = clock()
 
-    fun isGated(method: String): Boolean = method in GATED_METHODS
+    /** True when [method] needs a pairing; for an [addressBound] client that is every method except `initialize`. */
+    fun isGated(method: String, addressBound: Boolean = false): Boolean =
+        if (addressBound) method != INITIALIZE_METHOD else method in GATED_METHODS
 
     fun isPaired(fingerprint: String): Boolean = repository.all().any { it.fingerprint == fingerprint }
 
@@ -139,7 +177,7 @@ class PairingGate(
             }
             return PairingDecision.Allowed
         }
-        if (!isGated(method)) return PairingDecision.Allowed
+        if (!isGated(method, identity.addressBound)) return PairingDecision.Allowed
         cooldowns[fingerprint]?.let { cooldown ->
             return PairingDecision.Denied(fingerprint, cooldown.until, cooldown.reason)
         }
@@ -164,7 +202,7 @@ class PairingGate(
         expire(now)
         val entry = pending.remove(fingerprint) ?: return false
         val client = entry.request.client
-        val paired = PairedClient(fingerprint, client.name, client.version, client.addressClass, now, now)
+        val paired = PairedClient(fingerprint, client.name, client.version, client.addressClass, now, now, client.address)
         repository.put(paired)
         cooldowns.remove(fingerprint)
         listener?.onPaired(paired)
@@ -221,8 +259,13 @@ class PairingGate(
 
         val GATED_METHODS: Set<String> = setOf("tools/call", "resources/read", "resources/subscribe", "prompts/get")
 
-        fun fingerprintOf(name: String, addressClass: AddressClass): String {
-            val digest = MessageDigest.getInstance("SHA-256").digest("${normalizeName(name)}\n${addressClass.id}".toByteArray(Charsets.UTF_8))
+        /** The only method an unpaired address-bound client may call. */
+        const val INITIALIZE_METHOD = "initialize"
+
+        /** Without an [address] the fingerprint is the one of 1.0.0 - 1.3.x, so existing pairings stay valid. */
+        fun fingerprintOf(name: String, addressClass: AddressClass, address: String? = null): String {
+            val text = "${normalizeName(name)}\n${addressClass.id}" + address?.let { "\n$it" }.orEmpty()
+            val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
             return digest.joinToString("") { "%02x".format(it) }.substring(0, 24)
         }
 

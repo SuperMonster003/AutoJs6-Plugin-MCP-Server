@@ -56,15 +56,18 @@ class McpSettingsTransferTest {
         PairedClient(PairingGate.fingerprintOf(name, addressClass), name, "1.0", addressClass, 1_700_000_000_000L, lastSeenAt)
 
     private fun stored() = MemoryStorage(
-        config = ServerConfig(port = 9100, bindScope = BindScope.LAN, developerMode = true, extraAllowedHosts = listOf("pc.local", "build-box"), lanReminder = false, idleStopMinutes = 30),
+        config = ServerConfig(port = 9100, bindScope = BindScope.LAN, developerMode = true, extraAllowedHosts = listOf("pc.local", "build-box"), lanReminder = false, idleStopMinutes = 30, requireToken = false),
         tools = ToolPermissions(
             overrides = mapOf(ToolGroup.SHELL to true, ToolGroup.SCREEN to false),
             allowShellRoot = true,
             pluginGroups = mapOf("paddle" to PluginGroupSwitch(enabled = true), "files.extra" to PluginGroupSwitch(enabled = false, writes = true)),
         ),
         token = token,
-        clients = listOf(client("Claude Code"), client("Cursor", AddressClass.LOOPBACK).copy(version = null)),
+        clients = listOf(client("Claude Code"), client("Cursor", AddressClass.LOOPBACK).copy(version = null), tokenless("Codex", "192.168.1.20")),
     )
+
+    private fun tokenless(name: String, address: String) =
+        PairedClient(PairingGate.fingerprintOf(name, AddressClass.LAN, address), name, "0.9", AddressClass.LAN, 1_700_000_000_000L, 1_700_000_100_000L, address)
 
     /** `JSONObject.similar` is missing from the `org.json` of `android.jar` that the unit tests compile against. */
     private fun canonical(value: Any?): Any? = when (value) {
@@ -87,8 +90,8 @@ class McpSettingsTransferTest {
         val exported = McpSettingsTransfer(stored()).exportSettings()
 
         assertEquals(McpSettingsTransfer.STORES.toSet(), exported.settings.keys().asSequence().toSet())
-        // server 6, tools 14 groups + 2 flags + 3 plugin switches, token 1, pairing 2.
-        assertEquals(6 + ToolGroup.entries.size + 2 + 3 + 1 + 2, exported.entries)
+        // server 7, tools 14 groups + 2 flags + 3 plugin switches, token 1, pairing 3.
+        assertEquals(7 + ToolGroup.entries.size + 2 + 3 + 1 + 3, exported.entries)
         assertTrue(exported.sensitive)
 
         val server = exported.settings.getJSONObject(McpSettingsTransfer.STORE_SERVER)
@@ -104,6 +107,11 @@ class McpSettingsTransferTest {
             .getJSONObject(PairingGate.fingerprintOf("Cursor", AddressClass.LOOPBACK))
         assertEquals(Contract.TYPE_JSON, cursor.getString(Contract.VALUE_KEY_TYPE))
         assertTrue(cursor.getJSONObject(Contract.VALUE_KEY_VALUE).isNull(McpSettingsTransfer.RECORD_VERSION))
+        assertFalse("a pairing made with the token has no address", cursor.getJSONObject(Contract.VALUE_KEY_VALUE).has(McpSettingsTransfer.RECORD_ADDRESS))
+        assertFalse(server.getJSONObject(ServerConfig.KEY_REQUIRE_TOKEN).getBoolean(Contract.VALUE_KEY_VALUE))
+        val codex = exported.settings.getJSONObject(McpSettingsTransfer.STORE_PAIRING)
+            .getJSONObject(PairingGate.fingerprintOf("Codex", AddressClass.LAN, "192.168.1.20"))
+        assertEquals("192.168.1.20", codex.getJSONObject(Contract.VALUE_KEY_VALUE).getString(McpSettingsTransfer.RECORD_ADDRESS))
 
         val withoutSecrets = stored().apply { token = null; clients = emptyList() }
         val plain = McpSettingsTransfer(withoutSecrets).exportSettings()
@@ -141,7 +149,7 @@ class McpSettingsTransferTest {
         val again = McpSettingsTransfer(target).importSettings(JSONObject(exported.settings.toString()))
         assertEquals(exported.entries, again.written)
         assertFalse("importing the same document again changes nothing", again.serverChanged)
-        assertEquals(2, target.clients.size)
+        assertEquals(3, target.clients.size)
     }
 
     @Test
@@ -158,6 +166,7 @@ class McpSettingsTransferTest {
                     .put(ServerConfig.KEY_EXTRA_ALLOWED_HOSTS, entry(Contract.TYPE_STRING, "pc.local,Bad Host"))
                     .put(ServerConfig.KEY_IDLE_STOP_MINUTES, entry(Contract.TYPE_INT, 2000))
                     .put(ServerConfig.KEY_LAN_REMINDER, entry(Contract.TYPE_BOOL, false))
+                    .put(ServerConfig.KEY_REQUIRE_TOKEN, entry(Contract.TYPE_STRING, "false"))
                     .put("future_key", entry(Contract.TYPE_BOOL, true)),
             )
             .put(
@@ -177,8 +186,8 @@ class McpSettingsTransferTest {
 
         val outcome = McpSettingsTransfer(target).importSettings(document)
 
-        // future 2, a store that is not an object 1, server 6, tools 4, pairing 2.
-        assertEquals(15, outcome.skipped)
+        // future 2, a store that is not an object 1, server 7, tools 4, pairing 2.
+        assertEquals(16, outcome.skipped)
         assertEquals(3, outcome.written)
         assertEquals(ServerConfig(port = 9100, lanReminder = false), target.config)
         assertEquals(mapOf(ToolGroup.SHELL to true), target.tools?.overrides)
@@ -241,6 +250,10 @@ class McpSettingsTransferTest {
         assertTrue(reminder.serverChanged)
         assertEquals(FollowUp.APPLY, reminder.followUp(listening = true))
 
+        val requireToken = outcomeOf(McpSettingsTransfer.STORE_SERVER, ServerConfig.KEY_REQUIRE_TOKEN, entry(Contract.TYPE_BOOL, false))
+        assertTrue(requireToken.serverChanged)
+        assertEquals("the token switch applies without dropping connections", FollowUp.APPLY, requireToken.followUp(listening = true))
+
         val samePort = outcomeOf(McpSettingsTransfer.STORE_SERVER, ServerConfig.KEY_PORT, entry(Contract.TYPE_INT, 9100))
         assertEquals(FollowUp.REFRESH, samePort.followUp(listening = true))
 
@@ -251,6 +264,27 @@ class McpSettingsTransferTest {
         assertEquals(0, badToken.written)
         assertEquals(1, badToken.skipped)
         assertEquals(FollowUp.NOTHING, badToken.followUp(listening = true))
+    }
+
+    @Test
+    fun `tokenless pairings keep their LAN address and records with any other address are skipped`() {
+        val target = MemoryStorage()
+        fun tokenlessRecord(name: String, addressClass: String, address: Any) = record(name, addressClass).put(McpSettingsTransfer.RECORD_ADDRESS, address)
+        val document = JSONObject().put(
+            McpSettingsTransfer.STORE_PAIRING, JSONObject()
+                .put(PairingGate.fingerprintOf("Agent A", AddressClass.LAN, "192.168.1.9"), entry(Contract.TYPE_JSON, tokenlessRecord("Agent A", "lan", "192.168.1.9")))
+                .put(PairingGate.fingerprintOf("Agent B", AddressClass.LAN, "127.0.0.1"), entry(Contract.TYPE_JSON, tokenlessRecord("Agent B", "lan", "127.0.0.1")))
+                .put(PairingGate.fingerprintOf("Agent C", AddressClass.LOOPBACK, "192.168.1.9"), entry(Contract.TYPE_JSON, tokenlessRecord("Agent C", "loopback", "192.168.1.9")))
+                .put(PairingGate.fingerprintOf("Agent D", AddressClass.LAN, "192.168.1.9"), entry(Contract.TYPE_JSON, tokenlessRecord("Agent D", "lan", "[192.168.1.9]")))
+                .put(PairingGate.fingerprintOf("Agent E", AddressClass.LAN), entry(Contract.TYPE_JSON, tokenlessRecord("Agent E", "lan", "192.168.1.9")))
+                .put(PairingGate.fingerprintOf("Agent F", AddressClass.LAN, "192.168.1.9"), entry(Contract.TYPE_JSON, tokenlessRecord("Agent F", "lan", 42))),
+        )
+
+        val outcome = McpSettingsTransfer(target).importSettings(document)
+
+        assertEquals(1, outcome.written)
+        assertEquals(5, outcome.skipped)
+        assertEquals(tokenless("Agent A", "192.168.1.9").copy(version = "2.1", lastSeenAt = 1_700_000_500_000L), target.clients.single())
     }
 
     @Test

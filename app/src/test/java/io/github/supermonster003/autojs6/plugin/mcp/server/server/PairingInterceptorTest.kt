@@ -9,6 +9,10 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.call
+import io.ktor.server.plugins.mutableOriginConnectionPoint
+import io.ktor.server.request.header
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import io.modelcontextprotocol.kotlin.sdk.server.Server
@@ -52,8 +56,21 @@ class PairingInterceptorTest {
         }
     }
 
+    /** "Require access token for LAN connections" off while the server listens on the LAN (roadmap P26.5). */
+    @Volatile
+    private var lanTokenless = false
+
     private fun ApplicationTestBuilder.mount() {
-        application { mcpServerModule(mcpServer(), policy = { GatePolicy.loopback() }, tokenProvider = { token }, pairingGate = gate) }
+        application {
+            // The test engine has no socket; this stands in for the address a real connection comes from.
+            intercept(ApplicationCallPipeline.Plugins) {
+                call.request.header(PEER_HEADER)?.let { peer ->
+                    call.mutableOriginConnectionPoint.remoteAddress = peer
+                    call.mutableOriginConnectionPoint.remoteHost = peer
+                }
+            }
+            mcpServerModule(mcpServer(), policy = { GatePolicy.loopback() }, tokenProvider = { token }, lanTokenless = { lanTokenless }, pairingGate = gate)
+        }
     }
 
     @Test
@@ -107,6 +124,73 @@ class PairingInterceptorTest {
         assertEquals(McpErrors.PAIRING_DENIED, denied["code"]!!.jsonPrimitive.int)
         assertEquals(PairingGate.REASON_DENIED, denied["data"]!!.jsonObject["reason"]!!.jsonPrimitive.content)
         assertEquals(HttpStatusCode.OK, post(TOOLS_LIST, sessionId).status)
+    }
+
+    @Test
+    fun unpairedClientsAreRejectedWithTheTokenRequiredOrNot() = testApplication {
+        mount()
+        // Token required: a LAN client with the token may list, its gated call waits for the phone; without the token it gets nowhere.
+        val withToken = post(INITIALIZE, sessionId = null, peer = LAN_PEER).headers[SESSION_HEADER]
+        assertNull(post(TOOLS_LIST, withToken, peer = LAN_PEER).bodyJson()["error"])
+        val required = post(TOOLS_CALL, withToken, peer = LAN_PEER).bodyJson()["error"]!!.jsonObject
+        assertEquals(McpErrors.PAIRING_REQUIRED, required["code"]!!.jsonPrimitive.int)
+        assertEquals("lan", required["data"]!!.jsonObject["addressClass"]!!.jsonPrimitive.content)
+        assertNull("a pairing made with the token is not bound to an address", required["data"]!!.jsonObject["address"])
+        assertEquals(HttpStatusCode.Unauthorized, post(INITIALIZE, sessionId = null, authorization = null, peer = LAN_PEER).status)
+
+        // Token off: an unpaired LAN client may initialize and nothing else, whatever it sends as a token.
+        lanTokenless = true
+        val init = post(INITIALIZE, sessionId = null, authorization = null, peer = LAN_PEER)
+        assertEquals(HttpStatusCode.OK, init.status)
+        val sessionId = init.headers[SESSION_HEADER]
+        assertNotNull(sessionId)
+        assertEquals(HttpStatusCode.Accepted, post(INITIALIZED, sessionId, authorization = null, peer = LAN_PEER).status)
+        for (authorization in listOf(null, "Bearer $token", "Bearer ${BearerTokens.generate()}")) {
+            for (body in listOf(TOOLS_LIST, TOOLS_CALL, PING, RESOURCES_LIST)) {
+                val error = post(body, sessionId, authorization = authorization, peer = LAN_PEER).bodyJson()["error"]!!.jsonObject
+                assertEquals(body, McpErrors.PAIRING_REQUIRED, error["code"]!!.jsonPrimitive.int)
+                assertEquals(LAN_PEER, error["data"]!!.jsonObject["address"]!!.jsonPrimitive.content)
+            }
+        }
+        val fingerprint = PairingGate.fingerprintOf("PairingInterceptorTest", AddressClass.LAN, LAN_PEER)
+        assertEquals(
+            setOf(PairingGate.fingerprintOf("PairingInterceptorTest", AddressClass.LAN), fingerprint),
+            gate.pendingRequests().map { it.client.fingerprint }.toSet(),
+        )
+
+        // Loopback (adb forward, the other apps on the phone) keeps needing the token.
+        assertEquals(HttpStatusCode.Unauthorized, post(INITIALIZE, sessionId = null, authorization = null).status)
+        assertEquals(HttpStatusCode.Unauthorized, post(INITIALIZE, sessionId = null, authorization = null, peer = "127.0.0.1").status)
+
+        // The confirmation pairs this computer only: the same client name elsewhere on the LAN asks again.
+        assertTrue(gate.approve(fingerprint))
+        assertNull(post(TOOLS_LIST, sessionId, authorization = null, peer = LAN_PEER).bodyJson()["error"])
+        val content = post(TOOLS_CALL, sessionId, authorization = null, peer = LAN_PEER)
+            .bodyJson()["result"]!!.jsonObject["content"]!!.jsonArray.first().jsonObject
+        assertEquals("pong", content["text"]!!.jsonPrimitive.content)
+        assertEquals(LAN_PEER, repository.clients.getValue(fingerprint).address)
+        val other = post(INITIALIZE, sessionId = null, authorization = null, peer = OTHER_PEER).headers[SESSION_HEADER]
+        val impostor = post(TOOLS_CALL, other, authorization = null, peer = OTHER_PEER).bodyJson()["error"]!!.jsonObject
+        assertEquals(McpErrors.PAIRING_REQUIRED, impostor["code"]!!.jsonPrimitive.int)
+        assertEquals(OTHER_PEER, impostor["data"]!!.jsonObject["address"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun aClientPairedWithTheTokenConfirmsItsAddressOnceMoreWhileTheTokenIsOff() = testApplication {
+        mount()
+        val sessionId = post(INITIALIZE, sessionId = null, peer = LAN_PEER).headers[SESSION_HEADER]
+        post(TOOLS_CALL, sessionId, peer = LAN_PEER)
+        assertTrue(gate.approve(PairingGate.fingerprintOf("PairingInterceptorTest", AddressClass.LAN)))
+        assertNotNull(post(TOOLS_CALL, sessionId, peer = LAN_PEER).bodyJson()["result"])
+
+        lanTokenless = true
+        val error = post(TOOLS_CALL, sessionId, peer = LAN_PEER).bodyJson()["error"]!!.jsonObject
+        assertEquals(McpErrors.PAIRING_REQUIRED, error["code"]!!.jsonPrimitive.int)
+        assertEquals(LAN_PEER, error["data"]!!.jsonObject["address"]!!.jsonPrimitive.content)
+
+        // Turning the token back on keeps the old token and the pairing made with it.
+        lanTokenless = false
+        assertNotNull(post(TOOLS_CALL, sessionId, peer = LAN_PEER).bodyJson()["result"])
     }
 
     @Test
@@ -174,9 +258,15 @@ class PairingInterceptorTest {
         assertEquals(0, JsonRpcCalls.parse("{}")!!.ids.size)
     }
 
-    private suspend fun ApplicationTestBuilder.post(body: String, sessionId: String?): HttpResponse = client.post(PATH) {
+    private suspend fun ApplicationTestBuilder.post(
+        body: String,
+        sessionId: String?,
+        authorization: String? = "Bearer $token",
+        peer: String? = null,
+    ): HttpResponse = client.post(PATH) {
         header(HttpHeaders.Host, "localhost")
-        header(HttpHeaders.Authorization, "Bearer $token")
+        authorization?.let { header(HttpHeaders.Authorization, it) }
+        peer?.let { header(PEER_HEADER, it) }
         header(HttpHeaders.Accept, ACCEPT)
         header(PROTOCOL_HEADER, PROTOCOL_VERSION)
         contentType(ContentType.Application.Json)
@@ -204,5 +294,10 @@ class PairingInterceptorTest {
         const val INITIALIZED = """{"jsonrpc":"2.0","method":"notifications/initialized"}"""
         const val TOOLS_LIST = """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}"""
         const val TOOLS_CALL = """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"device_ping","arguments":{}}}"""
+        const val PING = """{"jsonrpc":"2.0","id":4,"method":"ping"}"""
+        const val RESOURCES_LIST = """{"jsonrpc":"2.0","id":5,"method":"resources/list","params":{}}"""
+        const val PEER_HEADER = "X-Test-Peer"
+        const val LAN_PEER = "192.168.1.23"
+        const val OTHER_PEER = "192.168.1.77"
     }
 }

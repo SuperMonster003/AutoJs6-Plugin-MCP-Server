@@ -4,6 +4,16 @@
 
 ******
 
+# v1.4.0
+
+###### 2026/11/26
+
+* `Aviso` Tras desactivar "Exigir token de acceso en las conexiones de red local", cada ordenador que se conecte por primera vez por la red local debe confirmarse en el teléfono con "Permitir" (los ordenadores se distinguen por nombre de cliente y dirección IP, así que uno emparejado antes con el token se vuelve a preguntar una vez); tras confirmar, vuelve a conectar el cliente para ver las herramientas. Las conexiones por USB (adb forward) siempre requieren el token
+* `Función` La tarjeta "Conexión" al principio de la página de ajustes reúne ahora el interruptor "Permitir conexiones de red local" y las direcciones actuales del teléfono en la red local: se listan todas las interfaces de red, las direcciones se muestran con el puerto configurado aunque el servidor esté detenido, y una nota lo indica cuando el teléfono no está en ninguna red local. El nuevo botón "Copiar configuración del cliente" copia una configuración lista para usar para el cliente y la dirección que elijas; cuando incluye el token de acceso, la página recuerda guardarlo bien
+* `Función` La tarjeta "Permisos de herramientas" añade "Permitir todo" y "Restaurar valores por defecto". "Permitir todo" muestra primero el riesgo de cada elemento (gestos por coordenadas, eliminación de archivos, comandos Shell, Shell con root y lectura del almacenamiento compartido) y solo los activa todos tras confirmar (Shell con root sigue necesitando el permiso en AutoJs6); "Restaurar valores por defecto" devuelve los grupos de herramientas integrados y esos dos interruptores a sus valores por defecto y deja como están las herramientas de los plugins
+* `Función` Nuevo interruptor "Exigir token de acceso en las conexiones de red local", activado por defecto; desactivarlo pide una segunda confirmación. Mientras está desactivado, los ordenadores de la red local pueden conectarse sin el token (un token enviado ya no se comprueba), pero cada ordenador debe confirmarse antes en el teléfono, y a un ordenador sin emparejar se le rechaza todo salvo abrir la conexión; las conexiones por USB (bucle local) y las demás aplicaciones del teléfono siempre requieren el token. Las configuraciones copiadas para una dirección de la red local omiten entonces el token. El token se conserva mientras tanto y se vuelve a usar al reactivar el interruptor, así que los clientes configurados con el token no necesitan cambios. El interruptor se exporta e importa con los ajustes del plugin
+* `Mejora` Al leer los ajustes de permisos de herramientas, un elemento que falte toma ahora su propio valor por defecto (antes algunos elementos quedaban fijos en desactivado); tras la actualización, cada interruptor de grupo sigue como estaba
+
 # v1.3.1
 
 ###### 2026/11/20

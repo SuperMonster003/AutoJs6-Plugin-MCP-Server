@@ -11,11 +11,11 @@ MCP Server permet aux clients IA de votre ordinateur, comme Claude Code et Curso
 
 - **Scripts et écran**: les clients peuvent exécuter des scripts dans AutoJs6 et lire la sortie de la console, exporter l'arborescence des nœuds d'accessibilité, trouver des contrôles puis appuyer, saisir ou faire défiler, et prendre des captures d'écran.
 - **Fichiers et appareil**: lire et écrire des fichiers dans le répertoire de travail d'AutoJs6, lancer des applications, lire et écrire le presse-papiers. Avec "Autoriser la lecture du stockage partagé" activé, les clients peuvent aussi lire, sans les modifier, des emplacements comme la galerie et le dossier des téléchargements.
-- **Autorisations des outils**: activez ou désactivez les groupes d'outils proposés aux clients; un groupe désactivé n'apparaît pas dans la liste d'outils du client. "Suppression de fichiers", "Gestes par coordonnées" et "Commandes Shell" sont désactivés par défaut.
+- **Autorisations des outils**: activez ou désactivez les groupes d'outils proposés aux clients; un groupe désactivé n'apparaît pas dans la liste d'outils du client. "Suppression de fichiers", "Gestes par coordonnées" et "Commandes Shell" sont désactivés par défaut. "Tout autoriser" les active tous d'un coup après confirmation des risques, et "Restaurer les valeurs par défaut" annule ce choix.
 - **Outils des plugins**: une fois des plugins comme OCR, Barcode et OpenCV installés, les clients peuvent reconnaître du texte et des codes-barres et rechercher des images et des couleurs. Les outils déclarés par d'autres plugins s'activent dans "Outils des plugins".
 - **Scripts enregistrés**: les scripts enregistrés par un commentaire `@agent` sont proposés aux clients, et le modèle peut les exécuter avec les paramètres enregistrés; pour les scripts qui demandent une confirmation, le client sollicite votre accord avant de les exécuter.
 - **Jeton et association**: les clients se connectent avec un jeton d'accès, dont la page des paramètres n'affiche que les 4 derniers caractères. Révoquez les associations dans "Clients associés"; après "Renouveler le jeton", l'ancien jeton cesse aussitôt de fonctionner.
-- **Connexions du réseau local**: avec "Autoriser les connexions du réseau local" activé, les ordinateurs du même réseau peuvent se connecter sans USB; le jeton et la confirmation d'association restent requis.
+- **Connexions du réseau local**: avec "Autoriser les connexions du réseau local" activé, les ordinateurs du même réseau peuvent se connecter sans USB; le jeton et la confirmation d'association restent requis. Si "Exiger le jeton d'accès pour les connexions du réseau local" est désactivé, ces ordinateurs se connectent sans le jeton, mais chacun doit toujours être confirmé sur le téléphone.
 - **Arrêt automatique en cas d'inactivité**: arrête le serveur si aucune requête n'arrive dans le délai choisi; désactivé par défaut.
 
 ### Prérequis
@@ -42,6 +42,6 @@ Lorsque le système limite l'utilisation de la batterie par cette application, i
 
 **Raisons pour lesquelles un outil n'apparaît pas dans le client**
 
-Son groupe est désactivé dans "Autorisations des outils", ou le plugin requis n'est pas installé ou activé dans AutoJs6. La liste d'outils du client se met à jour automatiquement une fois le groupe ou le plugin activé.
+Son groupe est désactivé dans "Autorisations des outils", ou le plugin requis n'est pas installé ou activé dans AutoJs6. La liste d'outils du client se met à jour automatiquement une fois le groupe ou le plugin activé. Quand "Exiger le jeton d'accès pour les connexions du réseau local" est désactivé, un ordinateur non confirmé sur le téléphone ne voit aucun outil: touchez "Autoriser", puis reconnectez le client.
 
 La configuration de chaque client, la liste des outils et les notes de sécurité figurent sur la [page du projet](https://github.com/SuperMonster003/AutoJs6-Plugin-MCP-Server).

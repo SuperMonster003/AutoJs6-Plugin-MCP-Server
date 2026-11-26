@@ -63,9 +63,18 @@ class PairingConfirmActivity : Activity() {
         val client = intent.getStringExtra(EXTRA_CLIENT_NAME).orEmpty()
         val addressClass = AddressClass.fromId(intent.getStringExtra(EXTRA_ADDRESS_CLASS)) ?: AddressClass.LOOPBACK
         val tokenTail = intent.getStringExtra(EXTRA_TOKEN_TAIL).orEmpty()
+        val address = intent.getStringExtra(EXTRA_ADDRESS)
         val lan = addressClass == AddressClass.LAN
-        val addressText = getString(if (lan) R.string.pairing_address_lan else R.string.pairing_address_loopback)
-        val message = getString(R.string.pairing_dialog_message, client, addressText, tokenTail)
+        val addressText = when {
+            address != null -> getString(R.string.pairing_address_lan_ip, address)
+            lan -> getString(R.string.pairing_address_lan)
+            else -> getString(R.string.pairing_address_loopback)
+        }
+        val message = if (address != null) {
+            getString(R.string.pairing_dialog_message_tokenless, client, addressText)
+        } else {
+            getString(R.string.pairing_dialog_message, client, addressText, tokenTail)
+        }
         dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
             .setTitle(if (lan) R.string.pairing_dialog_title_lan else R.string.pairing_dialog_title)
             .setMessage(if (lan) getString(R.string.pairing_lan_warning) + "\n\n" + message else message)
@@ -93,6 +102,7 @@ class PairingConfirmActivity : Activity() {
         const val EXTRA_FINGERPRINT = "${McpServerPlugin.PACKAGE_NAME}.extra.FINGERPRINT"
         const val EXTRA_CLIENT_NAME = "${McpServerPlugin.PACKAGE_NAME}.extra.CLIENT_NAME"
         const val EXTRA_ADDRESS_CLASS = "${McpServerPlugin.PACKAGE_NAME}.extra.ADDRESS_CLASS"
+        const val EXTRA_ADDRESS = "${McpServerPlugin.PACKAGE_NAME}.extra.ADDRESS"
         const val EXTRA_TOKEN_TAIL = "${McpServerPlugin.PACKAGE_NAME}.extra.TOKEN_TAIL"
         const val EXTRA_EXPIRES_AT = "${McpServerPlugin.PACKAGE_NAME}.extra.EXPIRES_AT"
 
@@ -101,6 +111,7 @@ class PairingConfirmActivity : Activity() {
                 .putExtra(EXTRA_FINGERPRINT, request.client.fingerprint)
                 .putExtra(EXTRA_CLIENT_NAME, request.client.name)
                 .putExtra(EXTRA_ADDRESS_CLASS, request.client.addressClass.id)
+                .putExtra(EXTRA_ADDRESS, request.client.address)
                 .putExtra(EXTRA_TOKEN_TAIL, tokenTail)
                 .putExtra(EXTRA_EXPIRES_AT, request.expiresAt)
     }

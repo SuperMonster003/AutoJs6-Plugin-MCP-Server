@@ -122,7 +122,7 @@ class PairingCoordinator(context: Context, private val tokenTail: () -> String) 
     }
 
     override fun onPaired(client: PairedClient) {
-        Log.i(TAG, "Client paired: \"${client.name}\" (${client.addressClass.id})")
+        Log.i(TAG, "Client paired: \"${client.name}\" (${client.addressClass.id}${if (client.address != null) ", tokenless" else ""})")
         settle(client.fingerprint)
         eventListener?.onPaired(client)
     }
@@ -135,9 +135,11 @@ class PairingCoordinator(context: Context, private val tokenTail: () -> String) 
 
     private fun notify(request: PairingRequest, tail: String) {
         val client = request.client
-        val addressText = context.getString(
-            if (client.addressClass == AddressClass.LAN) R.string.pairing_address_lan else R.string.pairing_address_loopback,
-        )
+        val addressText = when {
+            client.address != null -> context.getString(R.string.pairing_address_lan_ip, client.address)
+            client.addressClass == AddressClass.LAN -> context.getString(R.string.pairing_address_lan)
+            else -> context.getString(R.string.pairing_address_loopback)
+        }
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             notifications.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, context.getString(R.string.pairing_channel_name), NotificationManager.IMPORTANCE_HIGH),
@@ -148,7 +150,11 @@ class PairingCoordinator(context: Context, private val tokenTail: () -> String) 
             Notification.Builder(context).setPriority(Notification.PRIORITY_HIGH)
         }
         val lan = client.addressClass == AddressClass.LAN
-        val text = context.getString(R.string.pairing_notification_text, client.name, addressText, tail)
+        val text = if (client.addressBound) {
+            context.getString(R.string.pairing_notification_text_tokenless, client.name, addressText)
+        } else {
+            context.getString(R.string.pairing_notification_text, client.name, addressText, tail)
+        }
         val notification = builder
             .setSmallIcon(R.drawable.ic_stat_mcp_server)
             .setContentTitle(context.getString(if (lan) R.string.pairing_notification_title_lan else R.string.pairing_notification_title))

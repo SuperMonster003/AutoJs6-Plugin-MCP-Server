@@ -166,6 +166,49 @@ class PairingGateTest {
     }
 
     @Test
+    fun tokenlessLanClientsArePairedByTheirAddressAsWell() {
+        val tokenless = ClientIdentity("Claude Code", "2.1", AddressClass.LAN, "192.168.1.5")
+        val withToken = ClientIdentity("Claude Code", "2.1", AddressClass.LAN)
+        assertTrue(tokenless.addressBound)
+        assertFalse(withToken.addressBound)
+        assertNotEquals(withToken.fingerprint, tokenless.fingerprint)
+        assertNotEquals(tokenless.fingerprint, tokenless.copy(address = "192.168.1.6").fingerprint)
+        assertEquals("pairings made without an address keep their 1.0.0 - 1.3.x fingerprint", PairingGate.fingerprintOf("Claude Code", AddressClass.LAN), withToken.fingerprint)
+
+        repository.put(PairedClient(withToken.fingerprint, withToken.name, withToken.version, AddressClass.LAN, now, now))
+        assertEquals(PairingDecision.Allowed, gate.check(withToken, "tools/call"))
+        assertEquals(PairingDecision.Allowed, gate.check(tokenless, "initialize"))
+        listOf("tools/list", "ping", "resources/list", "prompts/list", "tools/call").forEach { method ->
+            val decision = gate.check(tokenless, method)
+            assertTrue(method, decision is PairingDecision.Required)
+        }
+        val request = listener.requested.single()
+        assertEquals("192.168.1.5", request.client.address)
+        assertTrue(gate.approve(tokenless.fingerprint))
+        assertEquals("192.168.1.5", repository.clients.getValue(tokenless.fingerprint).address)
+        assertEquals(PairingDecision.Allowed, gate.check(tokenless, "tools/call"))
+        assertTrue("another computer with the same name asks again", gate.check(tokenless.copy(address = "192.168.1.6"), "tools/list") is PairingDecision.Required)
+    }
+
+    @Test
+    fun lanPeerAddressesAreIpLiteralsOfTheLocalNetworkOnly() {
+        mapOf(
+            "192.168.1.5" to "192.168.1.5",
+            " 10.0.0.2 " to "10.0.0.2",
+            "::ffff:192.168.1.5" to "192.168.1.5",
+            "FE80::1%wlan0" to "fe80::1",
+            "[fd00::2]" to "fd00::2",
+        ).forEach { (raw, expected) -> assertEquals(raw, expected, AddressClass.lanPeerAddress(raw)) }
+        listOf(
+            null, "", "127.0.0.1", "127.5.5.5", "::1", "[::1]", "0:0:0:0:0:0:0:1", "::ffff:127.0.0.1", "localhost", "phone.local",
+            "0.0.0.0", "::", "256.1.1.1", "1.2.3", "192.168.1.5:9637x", "192.168.01.5x",
+        ).forEach { assertEquals(it.toString(), null, AddressClass.lanPeerAddress(it)) }
+        assertEquals("addressBound clients may only initialize", false, gate.isGated("initialize", addressBound = true))
+        assertTrue(gate.isGated("tools/list", addressBound = true))
+        assertTrue(gate.isGated("notifications/initialized", addressBound = true))
+    }
+
+    @Test
     fun gatedMethodsAreTheOnesThatActOnTheDevice() {
         listOf("tools/call", "resources/read", "resources/subscribe", "prompts/get").forEach { assertTrue(it, gate.isGated(it)) }
         listOf("initialize", "ping", "tools/list", "resources/list", "resources/templates/list", "prompts/list", "notifications/initialized", "logging/setLevel")

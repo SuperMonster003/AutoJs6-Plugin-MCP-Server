@@ -5,6 +5,20 @@
   "changelog_label_improvement": "Amélioration",
   "changelog_label_dependency": "Dépendance",
   "$data": {
+    "v1.4.0": {
+      "released_date": "2026/11/26",
+      "hint": [
+        "Une fois \"Exiger le jeton d'accès pour les connexions du réseau local\" désactivé, chaque ordinateur qui se connecte pour la première fois par le réseau local doit être confirmé sur le téléphone avec \"Autoriser\" (les ordinateurs sont distingués par nom de client et adresse IP, si bien qu'un ordinateur déjà appairé avec le jeton est redemandé une fois); après la confirmation, reconnectez le client pour voir les outils. Les connexions par USB (adb forward) demandent toujours le jeton"
+      ],
+      "feature": [
+        "La carte \"Connexion\" en haut de la page des réglages réunit désormais l'interrupteur \"Autoriser les connexions du réseau local\" et les adresses actuelles du téléphone sur le réseau local: chaque interface réseau est listée, les adresses s'affichent avec le port configuré même quand le serveur est arrêté, et une note le signale quand le téléphone n'est sur aucun réseau local. Le nouveau bouton \"Copier la configuration du client\" copie une configuration prête à l'emploi pour le client et l'adresse choisis; quand elle contient le jeton d'accès, la page rappelle de le garder en lieu sûr",
+        "La carte \"Autorisations des outils\" ajoute \"Tout autoriser\" et \"Restaurer les valeurs par défaut\". \"Tout autoriser\" présente d'abord le risque de chaque élément (gestes par coordonnées, suppression de fichiers, commandes Shell, Shell avec root et lecture du stockage partagé) et ne les active tous qu'après confirmation (le Shell avec root doit toujours être accordé dans AutoJs6); \"Restaurer les valeurs par défaut\" remet les groupes d'outils intégrés et ces deux interrupteurs à leurs valeurs par défaut sans toucher aux outils des plugins",
+        "Nouvel interrupteur \"Exiger le jeton d'accès pour les connexions du réseau local\", activé par défaut; le désactiver demande une seconde confirmation. Tant qu'il est désactivé, les ordinateurs du réseau local se connectent sans le jeton (un jeton envoyé n'est plus vérifié), mais chaque ordinateur doit d'abord être confirmé sur le téléphone, et un ordinateur non appairé se voit tout refuser sauf l'ouverture de la connexion; les connexions par USB (boucle locale) et les autres applications du téléphone demandent toujours le jeton. Les configurations copiées pour une adresse du réseau local omettent alors le jeton. Le jeton est conservé pendant ce temps et réutilisé dès que l'interrupteur est réactivé, si bien que les clients configurés avec le jeton n'ont rien à changer. L'interrupteur est exporté et importé avec les paramètres du plugin"
+      ],
+      "improvement": [
+        "À la lecture des réglages d'autorisation des outils, un élément manquant prend désormais sa propre valeur par défaut (quelques éléments revenaient auparavant à désactivé); après la mise à jour, chaque interrupteur de groupe reste tel qu'il était"
+      ]
+    },
     "v1.3.1": {
       "released_date": "2026/11/20",
       "improvement": [

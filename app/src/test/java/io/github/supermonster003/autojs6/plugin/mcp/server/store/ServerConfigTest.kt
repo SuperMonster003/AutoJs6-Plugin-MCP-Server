@@ -20,6 +20,8 @@ class ServerConfigTest {
         assertTrue(config.lanReminder)
         assertEquals(0, config.idleStopMinutes)
         assertNull(config.idleStopMs)
+        assertTrue(config.requireToken)
+        assertFalse(config.lanTokenless)
         assertTrue(config.problems().isEmpty())
     }
 
@@ -32,6 +34,7 @@ class ServerConfigTest {
             extraAllowedHosts = listOf("phone.local", "[fe80::1]"),
             lanReminder = false,
             idleStopMinutes = 30,
+            requireToken = false,
         )
         assertEquals("0.0.0.0", config.bindAddress)
         assertEquals(30 * 60_000L, config.idleStopMs)
@@ -44,6 +47,7 @@ class ServerConfigTest {
                 "extra_allowed_hosts" to "phone.local,[fe80::1]",
                 "lan_reminder" to "false",
                 "idle_stop_minutes" to "30",
+                "require_token" to "false",
             ),
             config.toMap(),
         )
@@ -54,6 +58,7 @@ class ServerConfigTest {
         val lan = ServerConfig(bindScope = BindScope.LAN)
         assertTrue(lan.sameListener(lan.copy(lanReminder = false)))
         assertTrue(lan.sameListener(lan.copy(idleStopMinutes = 15)))
+        assertTrue("the token switch applies without dropping connections", lan.sameListener(lan.copy(requireToken = false)))
         assertFalse(lan.sameListener(lan.copy(port = 18080)))
         assertFalse(lan.sameListener(lan.copy(bindScope = BindScope.LOOPBACK)))
         assertFalse(lan.sameListener(lan.copy(developerMode = true)))
@@ -70,8 +75,10 @@ class ServerConfigTest {
                 ServerConfig.KEY_EXTRA_ALLOWED_HOSTS to "bad host, ,GOOD.example:9637,good.example",
                 ServerConfig.KEY_LAN_REMINDER to "sometimes",
                 ServerConfig.KEY_IDLE_STOP_MINUTES to "-5",
+                ServerConfig.KEY_REQUIRE_TOKEN to "off",
             ),
         )
+        assertTrue("an unreadable switch keeps the token required", config.requireToken)
         assertEquals(McpServerPlugin.DEFAULT_PORT, config.port)
         assertEquals(BindScope.LOOPBACK, config.bindScope)
         assertFalse(config.developerMode)
@@ -84,6 +91,15 @@ class ServerConfigTest {
         assertEquals(listOf("idle stop minutes must be between 0 and 1440, got 2000"), ServerConfig(idleStopMinutes = 2000).problems())
         assertEquals(ServerConfig(), ServerConfig.fromMap(emptyMap()))
         assertEquals(ServerConfig(), ServerConfig.fromMap(ServerConfig.KEYS.associateWith { null }))
+    }
+
+    @Test
+    fun onlyTheLanScopeWithTheSwitchOffSkipsTheToken() {
+        assertTrue(ServerConfig(bindScope = BindScope.LAN, requireToken = false).lanTokenless)
+        assertFalse(ServerConfig(bindScope = BindScope.LAN, requireToken = true).lanTokenless)
+        assertFalse("loopback always needs the token", ServerConfig(bindScope = BindScope.LOOPBACK, requireToken = false).lanTokenless)
+        assertFalse(ServerConfig.fromMap(mapOf(ServerConfig.KEY_REQUIRE_TOKEN to " FALSE ")).requireToken)
+        assertTrue("files written by 1.0.0 - 1.3.x have no switch", ServerConfig.fromMap(mapOf(ServerConfig.KEY_PORT to "9637")).requireToken)
     }
 
     @Test

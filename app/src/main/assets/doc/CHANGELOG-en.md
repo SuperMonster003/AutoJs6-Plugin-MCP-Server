@@ -4,6 +4,16 @@
 
 ******
 
+# v1.4.0
+
+###### 2026/11/26
+
+* `Hint` After you turn off "Require access token for local network connections", every computer that connects over the local network for the first time has to be confirmed with "Allow" on the phone (computers are told apart by client name and IP address, so one paired earlier with the token is asked once more); after confirming, reconnect in the client to see the tools. Connections over USB (adb forward) always need the token
+* `Feature` The "Connection" card at the top of the settings page now holds the "Allow local network connections" switch and the phone's current local network addresses: every network interface is listed, the addresses show for the configured port even while the server is stopped, and a note says so when the phone is not on a local network. The new "Copy client config" copies a ready-made configuration for the client and address you pick; when it contains the access token, the page reminds you to keep it safe
+* `Feature` The "Tool permissions" card adds "Allow all" and "Restore defaults". "Allow all" first lists the risk of each item (coordinate gestures, file deletion, shell commands, root Shell and reading shared storage) and turns them all on only after you confirm (root Shell still has to be granted in AutoJs6); "Restore defaults" returns the built-in tool groups and those two switches to their defaults and leaves the plugin tools as they are
+* `Feature` New switch "Require access token for local network connections", on by default; turning it off asks for confirmation once more. While it is off, computers on the local network can connect without the token (a token they send is no longer checked), but each computer has to be confirmed on the phone first, and a computer that is not paired is refused everything except opening the connection; connections over USB (loopback) and other apps on the phone always need the token. Configurations copied for a local network address then leave the token out. The token is kept while the switch is off and is used again once it is back on, so clients set up with the token need no changes. The switch is exported and imported with the plugin settings
+* `Improvement` When the tool permission settings are read, a missing item now takes its own default value (a few items used to fall back to off); after the upgrade every group switch stays as it was
+
 # v1.3.1
 
 ###### 2026/11/20

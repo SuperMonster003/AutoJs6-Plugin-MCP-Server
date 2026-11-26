@@ -217,6 +217,7 @@ class McpServerRuntime private constructor(context: Context) : PairingCoordinato
         if (running != null) {
             if (running.sameListener(config)) {
                 activeConfig = config
+                server.updateSettings(config)
                 ServerLifecycleStore(context).userStopped = false
                 scheduleIdleStop()
                 return server.status

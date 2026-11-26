@@ -63,4 +63,35 @@ class ClientConfigSnippetTest {
         assertTrue(runCatching { ClientConfigSnippet.adbForward(65536) }.isFailure)
         assertEquals("adb forward tcp:11000 tcp:11000", ClientConfigSnippet.adbForward(11000))
     }
+
+    @Test fun `tokenless snippets for a LAN address carry no credential at all`() {
+        val endpoint = "http://192.168.1.5:9637/mcp"
+        McpClient.entries.forEach { client ->
+            val snippet = ClientConfigSnippet.create(client, endpoint, null)
+            assertTrue(client.name, snippet.text.contains(endpoint))
+            assertNull(client.name, snippet.environmentCommand)
+            assertNull(client.name, snippet.token)
+            assertFalse(client.name, snippet.carriesToken)
+            assertTrue(client.name, ClientConfigSnippet.create(client, endpoint, token).carriesToken)
+            listOf("Authorization", "Bearer", "bearer_token", "inputs", ClientConfigSnippet.TOKEN_ENV).forEach { secretHint ->
+                assertFalse("${client.name} mentions $secretHint", snippet.text.contains(secretHint))
+            }
+        }
+        assertEquals("claude mcp add --transport http autojs6 '$endpoint'", ClientConfigSnippet.create(McpClient.CLAUDE_CODE, endpoint, null).text)
+        val vsCode = Json.parseToJsonElement(ClientConfigSnippet.create(McpClient.VS_CODE, endpoint, null).text).jsonObject
+        assertEquals(endpoint, vsCode.getValue("servers").jsonObject.getValue("autojs6").jsonObject.getValue("url").jsonPrimitive.content)
+        assertTrue(runCatching { ClientConfigSnippet.create(McpClient.CLAUDE_CODE, "http://192.168.1.5:9637/mcp\nwhoami", null) }.isFailure)
+    }
+
+    @Test fun `only LAN addresses skip the token and only while the switch is off`() {
+        assertTrue(ClientConfigSnippet.needsToken("http://192.168.1.5:9637/mcp", lanTokenless = false))
+        assertFalse(ClientConfigSnippet.needsToken("http://192.168.1.5:9637/mcp", lanTokenless = true))
+        for (loopback in listOf("http://127.0.0.1:9637/mcp", "http://localhost:9637/mcp", "http://[::1]:9637/mcp")) {
+            assertTrue(loopback, ClientConfigSnippet.needsToken(loopback, lanTokenless = true))
+            assertTrue(loopback, ClientConfigSnippet.needsToken(loopback, lanTokenless = false))
+            assertTrue(loopback, ClientConfigSnippet.isLoopback(loopback))
+        }
+        assertFalse(ClientConfigSnippet.isLoopback("http://192.168.1.5:9637/mcp"))
+        assertFalse(ClientConfigSnippet.isLoopback("http://[fe80::1]:9637/mcp"))
+    }
 }

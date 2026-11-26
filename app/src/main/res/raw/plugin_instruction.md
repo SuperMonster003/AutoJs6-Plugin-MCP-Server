@@ -11,11 +11,11 @@ MCP Server lets AI clients on your computer, such as Claude Code and Cursor, ope
 
 - **Scripts and screen**: Clients can run scripts in AutoJs6 and read the console output, dump the accessibility node tree, find controls and tap, type or scroll, and take screenshots.
 - **Files and device**: Read and write files in the AutoJs6 working directory, launch apps, and read or write the clipboard. With "Allow reading shared storage" on, clients can also read places such as the gallery and the Download folder.
-- **Tool permissions**: Turn the tool groups available to clients on or off; a group that is off does not appear in the client's tool list. "File deletion", "Coordinate gestures" and "Shell commands" are off by default.
+- **Tool permissions**: Turn the tool groups available to clients on or off; a group that is off does not appear in the client's tool list. "File deletion", "Coordinate gestures" and "Shell commands" are off by default. "Allow all" turns them all on at once after listing the risks for confirmation, and "Restore defaults" undoes it.
 - **Plugin tools**: With plugins such as OCR, Barcode and OpenCV installed, clients can recognize text and barcodes and find images and colors. Tools that other plugins declare are turned on in "Plugin tools".
 - **Registered scripts**: Scripts registered with an `@agent` comment are listed to clients, and the model can run them with the registered parameters; for scripts that need confirmation, the client asks for your consent before running them.
 - **Token and pairing**: Clients connect with an access token, of which the settings page shows only the last 4 characters. Revoke pairings in "Paired clients"; after "Rotate token", the old token stops working at once.
-- **Local network connections**: With "Allow local network connections" on, computers on the same network can connect without USB; the token and pairing confirmation still apply.
+- **Local network connections**: With "Allow local network connections" on, computers on the same network can connect without USB; the token and pairing confirmation still apply. With "Require access token for local network connections" off, those computers can connect without the token, but each still has to be confirmed on the phone.
 - **Stop automatically when idle**: Stop the server when no request arrives within the chosen time; off by default.
 
 ### Requirements
@@ -42,6 +42,6 @@ When the system restricts the battery usage of this app, it may stop the server 
 
 **Why a tool does not appear in the client**
 
-Its group is off in "Tool permissions", or the plugin it needs is not installed or enabled in AutoJs6. The client's tool list updates automatically once it is enabled.
+Its group is off in "Tool permissions", or the plugin it needs is not installed or enabled in AutoJs6. The client's tool list updates automatically once it is enabled. With "Require access token for local network connections" off, a computer that has not been confirmed on the phone sees no tools: tap "Allow", then reconnect in the client.
 
 See the [project home page](https://github.com/SuperMonster003/AutoJs6-Plugin-MCP-Server) for setting up each client, the tool list and the security notes.

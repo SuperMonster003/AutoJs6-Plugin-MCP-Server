@@ -31,6 +31,13 @@ enum class BindScope(val id: String, val bindAddress: String) {
  * stops the listener after that many minutes without a client request (roadmap P6); 0, the
  * default, keeps it running until it is stopped, and like the reminder the value never restarts
  * a running listener.
+ *
+ * [requireToken] (roadmap P26.5, Q155 = A) only concerns clients on the local network: while it is
+ * off they may connect without the bearer token, but each one is paired by its client name and
+ * source address and every method except `initialize` needs that pairing. Loopback clients (`adb
+ * forward` and the other apps on the phone) always need the token. The token itself is kept while
+ * the switch is off, so turning it back on accepts the clients configured before. The switch is
+ * read for every request and never restarts a running listener.
  */
 data class ServerConfig(
     val port: Int = McpServerPlugin.DEFAULT_PORT,
@@ -39,6 +46,7 @@ data class ServerConfig(
     val extraAllowedHosts: List<String> = emptyList(),
     val lanReminder: Boolean = true,
     val idleStopMinutes: Int = 0,
+    val requireToken: Boolean = true,
 ) {
 
     val bindAddress: String
@@ -48,9 +56,13 @@ data class ServerConfig(
     val idleStopMs: Long?
         get() = idleStopMinutes.takeIf { it > 0 }?.times(60_000L)
 
-    /** True when [other] would run the same listener: every field except the reminder and idle-stop switches matches. */
+    /** True when [other] would run the same listener: every field except the reminder, idle-stop, and token switches matches. */
     fun sameListener(other: ServerConfig): Boolean =
-        copy(lanReminder = other.lanReminder, idleStopMinutes = other.idleStopMinutes) == other
+        copy(lanReminder = other.lanReminder, idleStopMinutes = other.idleStopMinutes, requireToken = other.requireToken) == other
+
+    /** True when a client on the local network may connect without the bearer token (LAN scope with [requireToken] off). */
+    val lanTokenless: Boolean
+        get() = bindScope == BindScope.LAN && !requireToken
 
     /** Reasons this configuration cannot be applied; empty when it is usable. */
     fun problems(): List<String> = buildList {
@@ -83,6 +95,7 @@ data class ServerConfig(
         KEY_EXTRA_ALLOWED_HOSTS to extraAllowedHosts.joinToString(","),
         KEY_LAN_REMINDER to lanReminder.toString(),
         KEY_IDLE_STOP_MINUTES to idleStopMinutes.toString(),
+        KEY_REQUIRE_TOKEN to requireToken.toString(),
     )
 
     companion object {
@@ -100,8 +113,9 @@ data class ServerConfig(
         const val KEY_EXTRA_ALLOWED_HOSTS = "extra_allowed_hosts"
         const val KEY_LAN_REMINDER = "lan_reminder"
         const val KEY_IDLE_STOP_MINUTES = "idle_stop_minutes"
+        const val KEY_REQUIRE_TOKEN = "require_token"
 
-        val KEYS: List<String> = listOf(KEY_PORT, KEY_BIND_SCOPE, KEY_DEVELOPER_MODE, KEY_EXTRA_ALLOWED_HOSTS, KEY_LAN_REMINDER, KEY_IDLE_STOP_MINUTES)
+        val KEYS: List<String> = listOf(KEY_PORT, KEY_BIND_SCOPE, KEY_DEVELOPER_MODE, KEY_EXTRA_ALLOWED_HOSTS, KEY_LAN_REMINDER, KEY_IDLE_STOP_MINUTES, KEY_REQUIRE_TOKEN)
 
         fun isValidPort(port: Int): Boolean = port in MIN_PORT..MAX_PORT
 
@@ -127,7 +141,8 @@ data class ServerConfig(
                 .take(MAX_EXTRA_ALLOWED_HOSTS)
             val lanReminder = values[KEY_LAN_REMINDER]?.trim()?.lowercase()?.toBooleanStrictOrNull() ?: defaults.lanReminder
             val idleStopMinutes = values[KEY_IDLE_STOP_MINUTES]?.trim()?.toIntOrNull()?.takeIf { it in 0..MAX_IDLE_STOP_MINUTES } ?: defaults.idleStopMinutes
-            return ServerConfig(port, bindScope, developerMode, extraAllowedHosts, lanReminder, idleStopMinutes)
+            val requireToken = values[KEY_REQUIRE_TOKEN]?.trim()?.lowercase()?.toBooleanStrictOrNull() ?: defaults.requireToken
+            return ServerConfig(port, bindScope, developerMode, extraAllowedHosts, lanReminder, idleStopMinutes, requireToken)
         }
     }
 }

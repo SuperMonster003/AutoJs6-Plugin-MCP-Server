@@ -11,11 +11,11 @@ MCP Server permite que los clientes de IA de su ordenador, como Claude Code y Cu
 
 - **Scripts y pantalla**: los clientes pueden ejecutar scripts en AutoJs6 y leer la salida de la consola, exportar el árbol de nodos de accesibilidad, buscar controles y tocarlos, escribir o desplazarse, y tomar capturas de pantalla.
 - **Archivos y dispositivo**: leer y escribir archivos del directorio de trabajo de AutoJs6, abrir aplicaciones y leer o escribir el portapapeles. Con "Permitir leer el almacenamiento compartido" activado, los clientes también pueden leer, sin modificarlas, ubicaciones como la galería y la carpeta de descargas.
-- **Permisos de herramientas**: active o desactive los grupos de herramientas disponibles para los clientes; un grupo desactivado no aparece en la lista de herramientas del cliente. "Eliminación de archivos", "Gestos por coordenadas" y "Comandos Shell" están desactivados de forma predeterminada.
+- **Permisos de herramientas**: active o desactive los grupos de herramientas disponibles para los clientes; un grupo desactivado no aparece en la lista de herramientas del cliente. "Eliminación de archivos", "Gestos por coordenadas" y "Comandos Shell" están desactivados de forma predeterminada. "Permitir todo" los activa todos de una vez tras confirmar los riesgos, y "Restaurar valores por defecto" lo deshace.
 - **Herramientas de plugins**: con plugins como OCR, Barcode y OpenCV instalados, los clientes pueden reconocer texto y códigos de barras y buscar imágenes y colores. Las herramientas que declaran otros plugins se activan en "Herramientas de plugins".
 - **Scripts registrados**: los scripts registrados con un comentario `@agent` se muestran a los clientes, y el modelo puede ejecutarlos con los parámetros registrados; para los scripts que requieren confirmación, el cliente le pide su consentimiento antes de ejecutarlos.
 - **Token y vinculación**: los clientes se conectan con un token de acceso, del que la página de ajustes solo muestra los últimos 4 caracteres. Revoque vinculaciones en "Clientes vinculados"; tras "Renovar token", el token anterior deja de funcionar de inmediato.
-- **Conexiones de red local**: con "Permitir conexiones de red local" activado, los ordenadores de la misma red pueden conectarse sin USB; el token y la confirmación de vinculación siguen siendo necesarios.
+- **Conexiones de red local**: con "Permitir conexiones de red local" activado, los ordenadores de la misma red pueden conectarse sin USB; el token y la confirmación de vinculación siguen siendo necesarios. Si "Exigir token de acceso en las conexiones de red local" está desactivado, esos ordenadores se conectan sin el token, pero cada uno debe confirmarse igualmente en el teléfono.
 - **Detener automáticamente en reposo**: detiene el servidor cuando no llega ninguna solicitud en el tiempo elegido; desactivado de forma predeterminada.
 
 ### Requisitos
@@ -42,6 +42,6 @@ Cuando el sistema restringe el uso de batería de esta aplicación, puede detene
 
 **Motivos por los que una herramienta no aparece en el cliente**
 
-Su grupo está desactivado en "Permisos de herramientas", o el plugin que necesita no está instalado o activado en AutoJs6. La lista de herramientas del cliente se actualiza sola una vez activado.
+Su grupo está desactivado en "Permisos de herramientas", o el plugin que necesita no está instalado o activado en AutoJs6. La lista de herramientas del cliente se actualiza sola una vez activado. Con "Exigir token de acceso en las conexiones de red local" desactivado, un ordenador que no se haya confirmado en el teléfono no ve ninguna herramienta: pulsa "Permitir" y vuelve a conectar el cliente.
 
 La configuración de cada cliente, la lista de herramientas y las notas de seguridad están en la [página del proyecto](https://github.com/SuperMonster003/AutoJs6-Plugin-MCP-Server).

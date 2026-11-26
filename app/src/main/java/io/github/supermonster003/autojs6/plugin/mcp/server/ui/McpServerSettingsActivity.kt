@@ -37,6 +37,7 @@ import io.github.supermonster003.autojs6.plugin.mcp.server.LocalNetworkPermissio
 import io.github.supermonster003.autojs6.plugin.mcp.server.mcpServerPluginRuntimeInfo
 import io.github.supermonster003.autojs6.plugin.mcp.server.R
 import io.github.supermonster003.autojs6.plugin.mcp.server.host.SessionStatus
+import io.github.supermonster003.autojs6.plugin.mcp.server.server.AddressClass
 import io.github.supermonster003.autojs6.plugin.mcp.server.server.BackgroundRestriction
 import io.github.supermonster003.autojs6.plugin.mcp.server.server.LanAddressWatcher
 import io.github.supermonster003.autojs6.plugin.mcp.server.server.McpHttpServer
@@ -62,6 +63,7 @@ class McpServerSettingsActivity : SettingsPageActivity() {
     private var config = ServerConfig()
     private var status = SessionStatus(C.STATE_STOPPED)
     private var paired = emptyList<PairedClient>()
+    /** The LAN endpoints of every interface at the configured port, listed whether or not the LAN switch is on. */
     private var lanUrls = emptyList<String>()
     private var ready = false
     private var resumed = false
@@ -84,6 +86,9 @@ class McpServerSettingsActivity : SettingsPageActivity() {
     private lateinit var batteryButton: Button
     private lateinit var notificationsHint: TextView
     private lateinit var tokenText: TextView
+    private lateinit var requireToken: Switch
+    private lateinit var allowAllButton: Button
+    private lateinit var restoreDefaultsButton: Button
     private lateinit var lan: Switch
     private lateinit var lanAddressText: TextView
     private lateinit var lanHint: TextView
@@ -118,9 +123,22 @@ class McpServerSettingsActivity : SettingsPageActivity() {
             true
         }
         updateGeneralSettingsItem()
+        // Feedback-680 P26.2: the LAN switch, the addresses a computer can use and a one-tap client config come first.
         card(R.string.settings_connection).also { box ->
             stateText = label(getString(R.string.settings_loading), box, 20f)
             endpointText = label("", box).apply { setTextIsSelectable(true) }
+            lan = toggle(R.string.settings_lan, box) { enabled ->
+                if (enabled) confirm(R.string.settings_lan, R.string.settings_lan_warning) {
+                    if (LocalNetworkAccess.isGranted(this)) saveConfig { it.copy(bindScope = BindScope.LAN) }
+                    else {
+                        lan.isChecked = false
+                        localNetworkPermission()
+                    }
+                } else saveConfig { it.copy(bindScope = BindScope.LOOPBACK) }
+            }
+            lanAddressText = label("", box).apply { setTextIsSelectable(true) }
+            lanHint = label(getString(R.string.settings_lan_hint), box).apply { setTextColor(secondary); visibility = View.GONE }
+            button(R.string.settings_copy_config, box, ::copyClientConfig)
             label(getString(R.string.settings_connection_hint), box).setTextColor(secondary)
             button(R.string.settings_copy_adb, box) { if (ready) copy(ClientConfigSnippet.adbForward(config.port), false) }
             stopButton = button(R.string.server_action_stop, box) { work { McpSettingsReceiver.send(this, McpSettingsReceiver.STOP) } }
@@ -139,22 +157,17 @@ class McpServerSettingsActivity : SettingsPageActivity() {
                 button(R.string.local_network_allow, box, ::localNetworkPermission)
             }
             portButton = button(R.string.settings_port, box, ::editPort)
-            lan = toggle(R.string.settings_lan, box) { enabled ->
-                if (enabled) confirm(R.string.settings_lan, R.string.settings_lan_warning) {
-                    if (LocalNetworkAccess.isGranted(this)) saveConfig { it.copy(bindScope = BindScope.LAN) }
-                    else {
-                        lan.isChecked = false
-                        localNetworkPermission()
-                    }
-                } else saveConfig { it.copy(bindScope = BindScope.LOOPBACK) }
-            }
-            lanAddressText = label("", box).apply { setTextIsSelectable(true); visibility = View.GONE }
-            lanHint = label(getString(R.string.settings_lan_hint), box).apply { setTextColor(secondary); visibility = View.GONE }
             lanReminder = toggle(R.string.settings_lan_reminder, box) { enabled -> saveConfig { it.copy(lanReminder = enabled) } }
             label(getString(R.string.settings_network_hint), box).setTextColor(secondary)
         }
         card(R.string.settings_token).also { box ->
             tokenText = label("", box)
+            // Feedback-680 P26.5 (Q155 = A): only LAN sources may skip the token, each computer still pairs by its address.
+            requireToken = toggle(R.string.settings_require_token, box) { enabled ->
+                if (enabled) saveConfig { it.copy(requireToken = true) }
+                else confirm(R.string.settings_require_token, R.string.settings_require_token_warning) { saveConfig { it.copy(requireToken = false) } }
+            }
+            label(getString(R.string.settings_require_token_hint), box).setTextColor(secondary)
             label(getString(R.string.settings_token_hint), box).setTextColor(secondary)
             button(R.string.settings_show_token, box) { work {
                 val token = tokens.current()
@@ -177,6 +190,16 @@ class McpServerSettingsActivity : SettingsPageActivity() {
         }
         card(R.string.settings_tools).also { box ->
             label(getString(R.string.settings_tools_hint), box).setTextColor(secondary)
+            // Feedback-680 P26.4 (Q156 = B): every built-in group plus root and shared storage, after a confirmation
+            // that names each risk; nothing changes before it. "Restore defaults" leaves the plugin groups alone.
+            allowAllButton = button(R.string.settings_allow_all, box) { confirm(getString(R.string.settings_allow_all), allowAllMessage()) {
+                work { groups.update { it.allowAll() }; McpSettingsReceiver.send(this, McpSettingsReceiver.REFRESH) }
+            } }
+            restoreDefaultsButton = button(R.string.settings_restore_defaults, box) {
+                confirm(R.string.settings_restore_defaults, R.string.settings_restore_defaults_warning) {
+                    work { groups.update { it.restoreDefaults() }; McpSettingsReceiver.send(this, McpSettingsReceiver.REFRESH) }
+                }
+            }
             ToolGroup.entries.forEach { group ->
                 if (group == ToolGroup.PLUGIN_FAMILIES.firstOrNull()) label(getString(R.string.settings_plugin_groups_hint), box).setTextColor(secondary)
                 val title = groupTitle(group)
@@ -262,8 +285,9 @@ class McpServerSettingsActivity : SettingsPageActivity() {
             val result = runCatching {
                 action()
                 val config = configStore.load()
-                // While the listener is down the LAN addresses come from the interfaces directly.
-                val lanUrls = if (config.bindScope == BindScope.LAN) McpHttpServer.endpointUrls(config, LanAddressWatcher.currentAddresses()).drop(1) else emptyList()
+                // The LAN addresses come from the interfaces directly, so they show before the listener runs and while
+                // the LAN switch is still off (P26.2).
+                val lanUrls = McpHttpServer.endpointUrls(config.copy(bindScope = BindScope.LAN), LanAddressWatcher.currentAddresses()).drop(1)
                 Snapshot(config, statuses.load(), groups.load(), clients.all(), tokens.tail(), lanUrls, BackgroundRestriction.isRestricted(this), pluginToolGroups.load())
             }
             main.post {
@@ -289,7 +313,8 @@ class McpServerSettingsActivity : SettingsPageActivity() {
                 C.STATE_STOPPED -> if (status.lastErrorCode == ServerStatus.REASON_IDLE_TIMEOUT) R.string.settings_stopped_idle else R.string.server_state_stopped
                 else -> R.string.server_state_stopped
             })
-            endpointText.text = status.endpoints.joinToString("\n").ifEmpty { "http://127.0.0.1:${config.port}/mcp" }
+            // The LAN addresses have their own line below the switch.
+            endpointText.text = status.endpoints.filter(ClientConfigSnippet::isLoopback).joinToString("\n").ifEmpty { "http://127.0.0.1:${config.port}/mcp" }
             stopButton.isEnabled = status.state in setOf(C.STATE_RUNNING, C.STATE_STARTING)
             idleStopButton.text = if (config.idleStopMinutes > 0) getString(R.string.settings_idle_stop_value, config.idleStopMinutes) else getString(R.string.settings_idle_stop_off)
             restrictedHint.visibility = if (snapshot.restricted) View.VISIBLE else View.GONE
@@ -304,13 +329,19 @@ class McpServerSettingsActivity : SettingsPageActivity() {
             val lanOn = config.bindScope == BindScope.LAN
             lan.isChecked = lanOn
             lanUrls = snapshot.lanUrls
-            lanAddressText.visibility = if (lanOn) View.VISIBLE else View.GONE
-            lanHint.visibility = lanAddressText.visibility
-            lanAddressText.text = if (lanUrls.isEmpty()) getString(R.string.settings_lan_no_address) else getString(R.string.settings_lan_addresses, lanUrls.joinToString("\n"))
+            lanHint.visibility = if (lanOn) View.VISIBLE else View.GONE
+            lanAddressText.text = when {
+                lanUrls.isEmpty() -> getString(R.string.settings_lan_no_address)
+                lanOn -> getString(R.string.settings_lan_addresses, lanUrls.joinToString("\n"))
+                else -> getString(R.string.settings_lan_off_addresses, lanUrls.joinToString("\n"))
+            }
             lanReminder.isChecked = config.lanReminder
             lanReminder.isEnabled = lanOn
             developer.isChecked = config.developerMode
             tokenText.text = getString(R.string.settings_token_masked, snapshot.tokenTail)
+            requireToken.isChecked = config.requireToken
+            allowAllButton.isEnabled = !snapshot.groups.isAllAllowed
+            restoreDefaultsButton.isEnabled = !snapshot.groups.hasDefaultBuiltIns
             groupSwitches.forEach { (group, view) -> view.isChecked = snapshot.groups.isEnabled(group) }
             rootShell.isChecked = snapshot.groups.allowShellRoot
             sharedStorage.isChecked = snapshot.groups.allowSharedStorageRead
@@ -428,7 +459,11 @@ class McpServerSettingsActivity : SettingsPageActivity() {
         pairedRows.removeAllViews()
         if (next.isEmpty()) label(getString(R.string.settings_no_clients), pairedRows)
         next.forEach { client ->
-            val address = getString(if (client.addressClass.id == "lan") R.string.pairing_address_lan else R.string.pairing_address_loopback)
+            val address = when {
+                client.address != null -> getString(R.string.pairing_address_lan_ip, client.address)
+                client.addressClass == AddressClass.LAN -> getString(R.string.pairing_address_lan)
+                else -> getString(R.string.pairing_address_loopback)
+            }
             label("${client.name}\n$address", pairedRows)
             button(R.string.settings_revoke, pairedRows) {
                 confirm(getString(R.string.settings_revoke_client, client.name), getString(R.string.settings_revoke_warning)) {
@@ -438,22 +473,66 @@ class McpServerSettingsActivity : SettingsPageActivity() {
         }
     }
 
-    private fun chooseEndpoint(client: McpClient) {
+    /** "Copy client config" on the connection card (P26.2): pick a client, then the snippet goes to the clipboard at once. */
+    private fun copyClientConfig() {
         if (!ready) return
-        val endpoints = (listOf("http://127.0.0.1:${config.port}/mcp") + status.endpoints + lanUrls).distinct()
+        val choices = McpClient.entries
+        dialog = AlertDialog.Builder(this).setTitle(R.string.settings_choose_client)
+            .setItems(choices.map { getString(clientTitle(it)) }.toTypedArray()) { _, which -> chooseEndpoint(choices[which], quick = true) }
+            .setNegativeButton(android.R.string.cancel, null).showThemed()
+    }
+
+    /**
+     * Offers the loopback address, the served addresses, and the LAN addresses while the LAN switch is on. [quick]
+     * (P26.2) lists the LAN addresses first and copies right away; otherwise the snippet shows in the secure dialog.
+     * A LAN address while "require access token for LAN connections" is off gets a snippet without the token
+     * (P26.5, Q155 = A); loopback addresses always carry it.
+     */
+    private fun chooseEndpoint(client: McpClient, quick: Boolean = false) {
+        if (!ready) return
+        val loopback = "http://127.0.0.1:${config.port}/mcp"
+        val servedLan = if (config.bindScope == BindScope.LAN) lanUrls else emptyList()
+        val all = (listOf(loopback) + status.endpoints + servedLan).distinct()
+        val endpoints = if (quick) all.sortedBy(ClientConfigSnippet::isLoopback) else all
+        val lanTokenless = config.lanTokenless
         val show: (String) -> Unit = { endpoint -> work {
-            val snippet = ClientConfigSnippet.create(client, endpoint, tokens.current())
+            val token = if (ClientConfigSnippet.needsToken(endpoint, lanTokenless)) tokens.current() else null
+            val snippet = ClientConfigSnippet.create(client, endpoint, token)
             // The Codex and VS Code files reference the token, so their extra copy button carries it.
             val extraCopy = snippet.environmentCommand?.let { R.string.settings_copy_environment to it }
                 ?: snippet.token?.let { R.string.settings_copy_token to it }
-            main.post { if (resumed) showSecret(getString(clientTitle(client)), snippet.text, extraCopy, getString(clientHint(client))) }
+            main.post {
+                if (!resumed) return@post
+                if (quick) showCopied(client, snippet, extraCopy)
+                else showSecret(getString(clientTitle(client)), snippet.text, extraCopy, getString(clientHint(client, snippet.carriesToken)), snippet.carriesToken)
+            }
         } }
         if (endpoints.size == 1) show(endpoints.single())
         else dialog = AlertDialog.Builder(this).setTitle(R.string.settings_choose_endpoint)
             .setItems(endpoints.toTypedArray()) { _, which -> show(endpoints[which]) }.setNegativeButton(android.R.string.cancel, null).showThemed()
     }
 
-    private fun showSecret(title: String, text: String, extraCopy: Pair<Int, String>? = null, hint: String? = null) {
+    /** Copies [snippet] and says what to do with it; a snippet with the token adds the "keep it safe" warning (P26.2). */
+    private fun showCopied(client: McpClient, snippet: ClientConfigSnippet, extraCopy: Pair<Int, String>?) {
+        copy(snippet.text, snippet.carriesToken)
+        val note = getString(if (snippet.carriesToken) R.string.settings_copy_config_token_warning else R.string.settings_copy_config_tokenless)
+        val builder = AlertDialog.Builder(this).setTitle(getString(R.string.settings_copied_client, getString(clientTitle(client))))
+            .setMessage(getString(clientHint(client, snippet.carriesToken)) + "\n\n" + note)
+            .setPositiveButton(android.R.string.ok, null)
+        if (extraCopy != null) builder.setNeutralButton(extraCopy.first) { _, _ -> copy(extraCopy.second, true) }
+        dialog = builder.showThemed()
+    }
+
+    /** The "Allow all" confirmation (P26.4): every group that is off by default and both extra switches, each with its risk. */
+    private fun allowAllMessage(): String = buildString {
+        append(getString(R.string.settings_allow_all_intro))
+        ToolPermissions.RISKY_GROUPS.forEach { group -> append("\n\n- ").append(getString(groupTitle(group))).append(": ").append(getString(risk(group))) }
+        append("\n\n- ").append(getString(R.string.settings_shell_root)).append(": ").append(getString(R.string.settings_risk_root))
+        append("\n\n- ").append(getString(R.string.settings_shared_storage)).append(": ").append(getString(R.string.settings_risk_shared_storage))
+        append("\n\n").append(getString(R.string.settings_allow_all_outro))
+    }
+
+    private fun showSecret(title: String, text: String, extraCopy: Pair<Int, String>? = null, hint: String? = null, sensitive: Boolean = true) {
         secretDialog?.dismiss()
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(8), dp(24), dp(8)) }
         if (hint != null) label(hint, box).setTextColor(secondary)
@@ -487,7 +566,7 @@ class McpServerSettingsActivity : SettingsPageActivity() {
             }
         }
         val builder = AlertDialog.Builder(this).setTitle(title).setView(ScrollView(this).apply { addView(box) })
-            .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.settings_copy) { _, _ -> copy(text, true) }
+            .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.settings_copy) { _, _ -> copy(text, sensitive) }
         if (extraCopy != null) builder.setNeutralButton(extraCopy.first) { _, _ -> copy(extraCopy.second, true) }
         secretDialog = builder.create().also { popup ->
             popup.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -606,12 +685,19 @@ class McpServerSettingsActivity : SettingsPageActivity() {
             McpClient.CODEX -> R.string.settings_client_codex
             McpClient.GENERIC -> R.string.settings_client_generic
         }
-        private fun clientHint(client: McpClient): Int = when (client) {
+        /** The hints of the Codex, VS Code and generic snippets mention the token, so a snippet without it has its own. */
+        private fun clientHint(client: McpClient, carriesToken: Boolean = true): Int = when (client) {
             McpClient.CLAUDE_CODE -> R.string.settings_claude_hint
             McpClient.CURSOR -> R.string.settings_cursor_hint
-            McpClient.VS_CODE -> R.string.settings_vscode_hint
-            McpClient.CODEX -> R.string.settings_codex_hint
-            McpClient.GENERIC -> R.string.settings_generic_hint
+            McpClient.VS_CODE -> if (carriesToken) R.string.settings_vscode_hint else R.string.settings_vscode_hint_tokenless
+            McpClient.CODEX -> if (carriesToken) R.string.settings_codex_hint else R.string.settings_codex_hint_tokenless
+            McpClient.GENERIC -> if (carriesToken) R.string.settings_generic_hint else R.string.settings_generic_hint_tokenless
+        }
+        private fun risk(group: ToolGroup): Int = when (group) {
+            ToolGroup.UI_GESTURE -> R.string.settings_risk_gestures
+            ToolGroup.FILES_DELETE -> R.string.settings_risk_delete
+            ToolGroup.SHELL -> R.string.settings_risk_shell
+            else -> error("no risk text for ${group.id}")
         }
     }
 }

@@ -42,7 +42,7 @@ data class ToolPermissions(
     fun isPluginGroupEnabled(shortName: String, userGranted: Boolean): Boolean = pluginGroups[shortName]?.enabled ?: !userGranted
 
     /** Whether the plugin with [shortName] may offer its tools that are not read-only; off by default. */
-    fun arePluginWritesEnabled(shortName: String): Boolean = pluginGroups[shortName]?.writes ?: false
+    fun arePluginWritesEnabled(shortName: String): Boolean = pluginGroups[shortName]?.writes ?: DEFAULT_PLUGIN_WRITES
 
     /** Whether [tool] may be listed and called under these switches. */
     fun allows(tool: PluginToolInfo): Boolean =
@@ -53,6 +53,32 @@ data class ToolPermissions(
 
     fun withPluginWrites(shortName: String, enabled: Boolean): ToolPermissions =
         copy(pluginGroups = pluginGroups + (shortName to (pluginGroups[shortName] ?: PluginGroupSwitch()).copy(writes = enabled)))
+
+    /**
+     * The "Allow all" button of the settings page (feedback-680 P26.4, Q156 = B): every built-in group on, the three
+     * that are off by default ([RISKY_GROUPS]) included, plus the root and shared storage switches. The plugin groups
+     * keep their own switches.
+     */
+    fun allowAll(): ToolPermissions = copy(
+        overrides = overrides + ToolGroup.entries.associateWith { true },
+        allowShellRoot = true,
+        allowSharedStorageRead = true,
+    )
+
+    /** The "Restore defaults" button (P26.4): the built-in groups and the two extra switches back to [DEFAULT]; the plugin groups keep theirs. */
+    fun restoreDefaults(): ToolPermissions = copy(
+        overrides = emptyMap(),
+        allowShellRoot = DEFAULT.allowShellRoot,
+        allowSharedStorageRead = DEFAULT.allowSharedStorageRead,
+    )
+
+    /** True when [allowAll] would change nothing. */
+    val isAllAllowed: Boolean
+        get() = effective.values.all { it } && allowShellRoot && allowSharedStorageRead
+
+    /** True when [restoreDefaults] would change nothing. */
+    val hasDefaultBuiltIns: Boolean
+        get() = effective == DEFAULT.effective && allowShellRoot == DEFAULT.allowShellRoot && allowSharedStorageRead == DEFAULT.allowSharedStorageRead
 
     /** Every group with its effective value. */
     val effective: Map<ToolGroup, Boolean>
@@ -81,19 +107,28 @@ data class ToolPermissions(
 
         const val FORMAT = 1
 
+        /** The default of the write sub-switch of a plugin group without an explicit choice. */
+        const val DEFAULT_PLUGIN_WRITES = false
+
         val DEFAULT = ToolPermissions()
 
-        /** Tolerant: unknown groups and non-boolean values are ignored. */
+        /** The built-in groups that are off by default and turn on only by an explicit choice (P26.4 lists their risks). */
+        val RISKY_GROUPS: List<ToolGroup> = ToolGroup.entries.filterNot { it.defaultEnabled }
+
+        /**
+         * Tolerant: unknown groups and non-boolean values are ignored, and every key the document lacks keeps its
+         * default from [DEFAULT] and [ToolGroup.defaultEnabled] (feedback-680 P26.3), so a document without a `groups`
+         * object still keeps its other switches.
+         */
         fun decode(text: String?): ToolPermissions {
             val root = text?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() } as? JsonObject ?: return DEFAULT
-            val groups = root["groups"] as? JsonObject ?: return DEFAULT
             val overrides = LinkedHashMap<ToolGroup, Boolean>()
-            groups.forEach { (id, value) ->
+            (root["groups"] as? JsonObject)?.forEach { (id, value) ->
                 val group = ToolGroup.fromId(id) ?: return@forEach
                 val enabled = (value as? JsonPrimitive)?.booleanOrNull ?: return@forEach
                 overrides[group] = enabled
             }
-            fun flag(name: String) = (root[name] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == true
+            fun flag(name: String, default: Boolean) = (root[name] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: default
             fun JsonObject.choice(name: String) = (this[name] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
             val pluginGroups = LinkedHashMap<String, PluginGroupSwitch>()
             (root["pluginGroups"] as? JsonObject)?.forEach { (shortName, value) ->
@@ -101,7 +136,12 @@ data class ToolPermissions(
                 val switch = PluginGroupSwitch(record.choice("enabled"), record.choice("writes"))
                 if (switch != PluginGroupSwitch()) pluginGroups[shortName] = switch
             }
-            return ToolPermissions(overrides, flag("allowShellRoot"), flag("allowSharedStorageRead"), pluginGroups)
+            return ToolPermissions(
+                overrides,
+                flag("allowShellRoot", DEFAULT.allowShellRoot),
+                flag("allowSharedStorageRead", DEFAULT.allowSharedStorageRead),
+                pluginGroups,
+            )
         }
     }
 }

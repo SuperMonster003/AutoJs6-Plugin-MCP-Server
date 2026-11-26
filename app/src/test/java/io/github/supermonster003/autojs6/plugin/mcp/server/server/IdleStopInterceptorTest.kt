@@ -34,7 +34,7 @@ class IdleStopInterceptorTest {
     private fun ApplicationTestBuilder.mount() {
         application {
             installRequestGate { GatePolicy.loopback() }
-            installBearerAuth { token }
+            installBearerAuth(tokenProvider = { token })
             installActivityMarker(idleMonitor)
             routing {
                 post("/mcp") {

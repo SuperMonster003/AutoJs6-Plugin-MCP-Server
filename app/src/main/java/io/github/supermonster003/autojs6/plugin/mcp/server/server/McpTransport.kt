@@ -45,6 +45,7 @@ fun Application.mcpServerModule(
     server: Server,
     policy: () -> GatePolicy,
     tokenProvider: (() -> String?)? = null,
+    lanTokenless: () -> Boolean = { false },
     pairingGate: PairingGate? = null,
     toolGate: ToolGate? = null,
     rateLimiter: RateLimiter? = null,
@@ -52,7 +53,7 @@ fun Application.mcpServerModule(
     path: String = McpServerPlugin.ENDPOINT_PATH,
 ) {
     installRequestGate(policy)
-    if (tokenProvider != null) installBearerAuth(tokenProvider)
+    if (tokenProvider != null) installBearerAuth(tokenProvider, lanTokenless)
     if (activity != null) installActivityMarker(activity)
     if (rateLimiter != null) {
         installRateLimit(server, rateLimiter) { name, arguments ->

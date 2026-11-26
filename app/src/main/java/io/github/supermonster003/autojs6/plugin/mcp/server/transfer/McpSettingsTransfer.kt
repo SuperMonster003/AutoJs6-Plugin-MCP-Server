@@ -47,13 +47,14 @@ internal interface McpSettingsStorage {
  *
  * - `server`, the keys of `config.json` ([ServerConfig.KEYS]) as typed values: `port` int, `bind_scope` string
  *   (`loopback` or `lan`), `developer_mode` bool, `extra_allowed_hosts` string (host names joined by commas, empty for
- *   none), `lan_reminder` bool, `idle_stop_minutes` int.
+ *   none), `lan_reminder` bool, `idle_stop_minutes` int, `require_token` bool (1.4.0, roadmap P26.5).
  * - `tools`, the switches of `tool_groups.json`: `group.<id>` bool for every [ToolGroup], `allow_shell_root` and
  *   `allow_shared_storage_read` bool, and `plugin.<short name>.enabled` / `plugin.<short name>.writes` bool for the
  *   plugin tool groups the user switched.
  * - `token`, `bearer` string: the bearer token. An export never issues one.
  * - `pairing`, one json entry per paired client keyed by its fingerprint: `name`, `version` (string or null),
- *   `addressClass` (`loopback` or `lan`), `firstPairedAt` and `lastSeenAt` (epoch milliseconds).
+ *   `addressClass` (`loopback` or `lan`), `firstPairedAt` and `lastSeenAt` (epoch milliseconds), and `address` (the
+ *   source IP of a LAN client paired without the token, 1.4.0; absent for every other pairing).
  *
  * The bearer token and the paired clients are secrets, so a document that holds either is sensitive and AutoJs6 seals
  * it. Import is lenient: unknown stores and keys, other tags and values the settings page could not have saved are
@@ -99,7 +100,8 @@ internal class McpSettingsTransfer(private val storage: McpSettingsStorage) {
                     .put(ServerConfig.KEY_DEVELOPER_MODE, typed(Contract.TYPE_BOOL, config.developerMode))
                     .put(ServerConfig.KEY_EXTRA_ALLOWED_HOSTS, typed(Contract.TYPE_STRING, config.extraAllowedHosts.joinToString(HOST_SEPARATOR)))
                     .put(ServerConfig.KEY_LAN_REMINDER, typed(Contract.TYPE_BOOL, config.lanReminder))
-                    .put(ServerConfig.KEY_IDLE_STOP_MINUTES, typed(Contract.TYPE_INT, config.idleStopMinutes)),
+                    .put(ServerConfig.KEY_IDLE_STOP_MINUTES, typed(Contract.TYPE_INT, config.idleStopMinutes))
+                    .put(ServerConfig.KEY_REQUIRE_TOKEN, typed(Contract.TYPE_BOOL, config.requireToken)),
             )
         }
         storage.toolPermissions()?.let { permissions ->
@@ -168,6 +170,7 @@ internal class McpSettingsTransfer(private val storage: McpSettingsStorage) {
                 ServerConfig.KEY_LAN_REMINDER -> (store.tagged(key, Contract.TYPE_BOOL) as? Boolean)?.let { config.copy(lanReminder = it) }
                 ServerConfig.KEY_IDLE_STOP_MINUTES -> wholeNumber(store.tagged(key, Contract.TYPE_INT))
                     ?.takeIf { it in 0..ServerConfig.MAX_IDLE_STOP_MINUTES }?.let { config.copy(idleStopMinutes = it.toInt()) }
+                ServerConfig.KEY_REQUIRE_TOKEN -> (store.tagged(key, Contract.TYPE_BOOL) as? Boolean)?.let { config.copy(requireToken = it) }
                 else -> null
             }
             if (next == null) counts.skipped++ else {
@@ -263,6 +266,7 @@ internal class McpSettingsTransfer(private val storage: McpSettingsStorage) {
         const val RECORD_ADDRESS_CLASS = "addressClass"
         const val RECORD_FIRST_PAIRED_AT = "firstPairedAt"
         const val RECORD_LAST_SEEN_AT = "lastSeenAt"
+        const val RECORD_ADDRESS = "address"
 
         private const val HOST_SEPARATOR = ","
 
@@ -302,6 +306,7 @@ internal class McpSettingsTransfer(private val storage: McpSettingsStorage) {
             .put(RECORD_ADDRESS_CLASS, client.addressClass.id)
             .put(RECORD_FIRST_PAIRED_AT, client.firstPairedAt)
             .put(RECORD_LAST_SEEN_AT, client.lastSeenAt)
+            .apply { client.address?.let { put(RECORD_ADDRESS, it) } }
 
         private fun clientOf(fingerprint: String, record: JSONObject): PairedClient? {
             val name = record.opt(RECORD_NAME) as? String ?: return null
@@ -316,8 +321,13 @@ internal class McpSettingsTransfer(private val storage: McpSettingsStorage) {
                 null, JSONObject.NULL -> firstPairedAt
                 else -> wholeNumber(value)?.takeIf { it >= firstPairedAt } ?: return null
             }
-            if (PairingGate.fingerprintOf(name, addressClass) != fingerprint) return null
-            return PairedClient(fingerprint, PairingGate.normalizeName(name), version, addressClass, firstPairedAt, lastSeenAt)
+            val address = when (val value = record.opt(RECORD_ADDRESS)) {
+                null, JSONObject.NULL -> null
+                is String -> AddressClass.lanPeerAddress(value)?.takeIf { it == value && addressClass == AddressClass.LAN } ?: return null
+                else -> return null
+            }
+            if (PairingGate.fingerprintOf(name, addressClass, address) != fingerprint) return null
+            return PairedClient(fingerprint, PairingGate.normalizeName(name), version, addressClass, firstPairedAt, lastSeenAt, address)
         }
     }
 }

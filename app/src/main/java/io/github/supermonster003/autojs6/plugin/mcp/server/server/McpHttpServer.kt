@@ -60,6 +60,7 @@ class McpHttpServer(
 
     private var engine: EmbeddedServer<*, *>? = null
     private var mcpServer: Server? = null
+    @Volatile
     private var activeConfig: ServerConfig? = null
     private var lanWatcher: LanAddressWatcher? = null
     private var pairingCoordinator: PairingCoordinator? = null
@@ -128,6 +129,18 @@ class McpHttpServer(
         }.getOrNull()
     }
 
+    /**
+     * Takes the settings of [config] that need no restart (see [ServerConfig.sameListener]), such as
+     * "require access token for LAN connections", which the bearer check reads for every request;
+     * ignored while stopped or when [config] would need another listener.
+     */
+    fun updateSettings(config: ServerConfig) {
+        synchronized(lock) {
+            val running = activeConfig ?: return
+            if (running.sameListener(config)) activeConfig = config
+        }
+    }
+
     /** Starts the listener for [config]; a call while running is a no-op that returns the current status. */
     fun start(config: ServerConfig): ServerStatus = synchronized(lock) {
         if (engine != null) return status
@@ -167,6 +180,7 @@ class McpHttpServer(
                     server,
                     policy = { this@McpHttpServer.policy },
                     tokenProvider = { tokenStore.current() },
+                    lanTokenless = { activeConfig?.lanTokenless == true },
                     pairingGate = gate,
                     toolGate = toolGate,
                     rateLimiter = limiter,
