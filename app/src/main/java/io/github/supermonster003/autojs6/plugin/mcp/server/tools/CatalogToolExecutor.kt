@@ -28,7 +28,8 @@ import kotlinx.serialization.json.put
 /**
  * Executes catalog tools (roadmap P2.3 / P3.1 / P3.2): validates the arguments, records the
  * `tool_call` event, runs plugin-local tools in process, hands the tools that need several host
- * calls to their [ToolFlows] (the `ui` group), and sends the others through the
+ * calls to their [ToolFlows] (the `ui` group), with the [ScreenConsentCooldown] of the MCP session
+ * applied to their host calls (decision D20), and sends the others through the
  * [HostBridgeClient] of the open session as one call. While a host call is pending and the
  * client asked for progress (`_meta.progressToken`), a heartbeat notification goes out every
  * [heartbeatMs]; the two script run tools use the faster [scriptHeartbeatMs] and add the newest
@@ -47,6 +48,8 @@ class CatalogToolExecutor(
     /** Where the image and file arguments of self-described plugin tools may point (roadmap P12, D26). */
     private val pluginPaths: PathAccess = PathAccess.WORKSPACE_ONLY,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** The per-session consent cooldown of the screen tool flows (decision D20). */
+    private val consentCooldown: ScreenConsentCooldown = ScreenConsentCooldown(),
 ) : ToolExecutor, PluginToolExecutor {
 
     private class BridgeCall(
@@ -85,7 +88,9 @@ class CatalogToolExecutor(
             return ToolResults.failure(e.failure)
         }
         if (flow != null) {
-            val caller = BridgeCaller { module, name, args, timeoutMs, permissions -> client.call(module, name, args, timeoutMs, permissions, clientName) }
+            val sessionId: String? = connection.sessionId
+            val direct = BridgeCaller { module, name, args, timeoutMs, permissions -> client.call(module, name, args, timeoutMs, permissions, clientName) }
+            val caller = consentCooldown.guard(direct, sessionId ?: clientName ?: "")
             return try {
                 val result = withHeartbeat(connection, token, relatedRequestId, heartbeatMs, flow.progressTotalMs, followConsole = false, client, clientName) {
                     flow.run(caller)

@@ -22,7 +22,8 @@ import kotlin.math.roundToInt
  * - `image = "screen"` maps onto `accessibility.readScreenText`, which captures and recognizes
  *   inside the host (accessibility screenshot on Android 11+, MediaProjection otherwise). A
  *   `permission-denied` answer means MediaProjection consent is missing: the flow asks for it once
- *   through `media_projection.requestScreenCapture`, like `screen_capture`, and retries.
+ *   through `media_projection.requestScreenCapture`, like `screen_capture`, and retries; a denied or
+ *   unanswered consent is not asked again for a minute in the same MCP session ([ScreenConsentCooldown]).
  * - A path runs `image.readImage` -> `ocr.recognize` -> `image.recycle` in one call ([ImageInputs.withFile]), the recycle
  *   in a `finally`. The host decodes large files downscaled (D45) and reports `scale`; the region
  *   is converted to decoded pixels and the bounds back to file pixels, so callers only ever see
@@ -59,7 +60,7 @@ class OcrTools(
         if (outcome is BridgeOutcome.Failed && outcome.failure.category == BridgeError.CATEGORY_PERMISSION_DENIED) {
             // Below Android 11, or without the accessibility service, the host captures through MediaProjection, which needs consent once.
             val consent = caller.call("media_projection", "requestScreenCapture", CONSENT_ARGS, ToolCatalog.Screen.CONSENT_TIMEOUT_MS, CAPTURE_PERMISSIONS)
-            if (consent is BridgeOutcome.Failed) throw ToolFailureException(consent.failure.copy(hint = ScreenTools.CONSENT_HINT))
+            if (consent is BridgeOutcome.Failed) throw ToolFailureException(ScreenConsentCooldown.consentFailure(consent.failure, ScreenTools.CONSENT_HINT))
             outcome = caller.call("accessibility", "readScreenText", JsonArray(listOf(hostOptions)), options.timeoutMs, SCREEN_PERMISSIONS)
         }
         val items = when (outcome) {

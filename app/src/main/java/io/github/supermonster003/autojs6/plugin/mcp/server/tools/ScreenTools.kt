@@ -27,6 +27,8 @@ import kotlin.math.roundToInt
  * descriptor bytes into MCP image content. Captures are serialized, including consent, and
  * their complete queue/consent/retry budget is bounded. The host reuses a live projection on
  * repeated requests and releases it with its session; no stale authorization flag is cached here.
+ * A denied or unanswered consent is not asked again for a minute in the same MCP session
+ * ([ScreenConsentCooldown], decision D20): the executor applies it to the caller of this flow.
  * With `annotate`, the `#n` references of the newest `ui_dump` in [snapshots] are drawn on each
  * captured image by [annotator] before its size is checked (roadmap P9 / P10).
  */
@@ -96,7 +98,7 @@ class ScreenTools(
             if (!projection && fallback) {
                 projection = true
                 val permission = caller.call("media_projection", "requestScreenCapture", JsonArray(listOf(buildJsonObject { put("orientation", "auto") })), Screen.CONSENT_TIMEOUT_MS, CAPTURE_PERMISSION)
-                if (permission is BridgeOutcome.Failed) throw ToolFailureException(permission.failure.copy(hint = CONSENT_HINT))
+                if (permission is BridgeOutcome.Failed) throw ToolFailureException(ScreenConsentCooldown.consentFailure(permission.failure, CONSENT_HINT))
                 continue
             }
             captureAttempts++
@@ -226,7 +228,8 @@ class ScreenTools(
     }
 
     companion object {
-        const val CONSENT_HINT = "unlock the phone and approve AutoJs6 screen capture when prompted, then retry screen_capture; denied, expired or revoked consent is requested again"
+        const val CONSENT_HINT = "unlock the phone and approve AutoJs6 screen capture when prompted, then retry; expired or revoked consent is requested again, " +
+            "denied or unanswered consent only after 60 s in the same MCP session"
         private const val STATE_TIMEOUT_MS = 5_000L
         private val NO_ARGS = JsonArray(emptyList())
         private val DEVICE_PERMISSION = listOf("device")

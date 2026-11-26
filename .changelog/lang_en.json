@@ -16,7 +16,8 @@
         "New switch \"Require access token for local network connections\", on by default; turning it off asks for confirmation once more. While it is off, computers on the local network can connect without the token (a token they send is no longer checked), but each computer has to be confirmed on the phone first, and a computer that is not paired is refused everything except opening the connection; connections over USB (loopback) and other apps on the phone always need the token. Configurations copied for a local network address then leave the token out. The token is kept while the switch is off and is used again once it is back on, so clients set up with the token need no changes. The switch is exported and imported with the plugin settings"
       ],
       "improvement": [
-        "When the tool permission settings are read, a missing item now takes its own default value (a few items used to fall back to off); after the upgrade every group switch stays as it was"
+        "When the tool permission settings are read, a missing item now takes its own default value (a few items used to fall back to off); after the upgrade every group switch stays as it was",
+        "Improved handling of a denied or unanswered screen capture consent: for 60 s after the consent is denied on the phone or left unanswered for a minute, the screenshot, OCR and screen-reading image search and barcode tools of the same client session no longer show the dialog again and return an error at once that says why and suggests enabling the AutoJs6 accessibility service or retrying after 60 s (previously every call showed the dialog again); enabling the accessibility service or getting consent another way ends the wait. The screen_capture tool description now says that after consent the projection stays on until the \"MCP Server\" switch in the drawer is turned off or \"Stop\" is tapped on the screen capture notification"
       ]
     },
     "v1.3.1": {

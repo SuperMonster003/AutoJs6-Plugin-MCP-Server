@@ -179,13 +179,14 @@ object ImageInputs {
     /**
      * The screen as a handle (`accessibility.captureScreenImage`: an accessibility screenshot on
      * Android 11+, MediaProjection otherwise). A `permission-denied` answer means MediaProjection
-     * consent is missing: it is requested once, like `screen_capture`, and the capture retried.
+     * consent is missing: it is requested once, like `screen_capture`, and the capture retried. A denied
+     * or unanswered consent is not asked again for a minute in the same MCP session ([ScreenConsentCooldown]).
      */
     suspend fun capture(caller: BridgeCaller, tool: String): ImageHandle {
         var outcome = caller.call("accessibility", "captureScreenImage", JsonArray(emptyList()), Images.CAPTURE_TIMEOUT_MS, SCREEN_PERMISSIONS)
         if (outcome is BridgeOutcome.Failed && outcome.failure.category == BridgeError.CATEGORY_PERMISSION_DENIED) {
             val consent = caller.call("media_projection", "requestScreenCapture", CONSENT_ARGS, ToolCatalog.Screen.CONSENT_TIMEOUT_MS, CAPTURE_PERMISSIONS)
-            if (consent is BridgeOutcome.Failed) throw ToolFailureException(consent.failure.copy(hint = ScreenTools.CONSENT_HINT))
+            if (consent is BridgeOutcome.Failed) throw ToolFailureException(ScreenConsentCooldown.consentFailure(consent.failure, ScreenTools.CONSENT_HINT))
             outcome = caller.call("accessibility", "captureScreenImage", JsonArray(emptyList()), Images.CAPTURE_TIMEOUT_MS, SCREEN_PERMISSIONS)
         }
         return when (outcome) {
