@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The starting window of a page. The page itself sets the theme of its own appearance (HostAppearance). -->
+    <style name="Theme.McpServer.Page" parent="android:Theme.Material.NoActionBar" />
+</resources>

@@ -248,7 +248,7 @@ class McpServerSettingsActivity : SettingsPageActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (HostAppearance.read(this) != appearance) { recreate(); return }
+        if (appearanceChanged()) { recreate(); return }
         updateGeneralSettingsItem()
         resumed = true
         pairingNudge = true

@@ -20,10 +20,11 @@ import io.github.supermonster003.autojs6.plugin.mcp.server.ui.compose.ReleaseHis
  * [PageColors], so it looks like the settings page that opens it.
  */
 class ReleaseHistoryActivity : ComponentActivity() {
-    private lateinit var appearance: HostAppearance
+    private lateinit var pageAppearance: PageAppearance
+    private val appearance: HostAppearance get() = pageAppearance.current
 
     override fun attachBaseContext(newBase: Context) {
-        appearance = HostAppearance.read(newBase)
+        pageAppearance = PageAppearance(this, newBase)
         super.attachBaseContext(appearance.wrap(newBase))
     }
 
@@ -38,6 +39,7 @@ class ReleaseHistoryActivity : ComponentActivity() {
             else SystemBarStyle.light(Color.TRANSPARENT, colors.legacyNavigationBar),
         )
         super.onCreate(savedInstanceState)
+        pageAppearance.created()
         title = getString(R.string.settings_release_history)
         val candidates = ReleaseHistoryAssetPolicy.candidatesFor(resources.configuration.locales[0])
         val entries = loadReleaseHistory(candidates) { path ->
@@ -53,6 +55,11 @@ class ReleaseHistoryActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // The host language, night mode or theme colors changed while this page was in the background.
-        if (HostAppearance.read(this) != appearance) recreate()
+        if (pageAppearance.changed()) recreate()
+    }
+
+    override fun onDestroy() {
+        pageAppearance.destroyed()
+        super.onDestroy()
     }
 }

@@ -96,7 +96,8 @@
             android:name=".ui.McpServerSettingsActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:permission="org.autojs.permission.PLUGIN">
+            android:permission="org.autojs.permission.PLUGIN"
+            android:theme="@style/Theme.McpServer.Page">
             <intent-filter>
                 <action android:name="org.autojs.plugin.mcp.server.action.OPEN_SETTINGS" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -106,7 +107,8 @@
         <activity
             android:name=".ui.ReleaseHistoryActivity"
             android:exported="false"
-            android:excludeFromRecents="true" />
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.McpServer.Page" />
 
         <receiver
             android:name=".ui.McpSettingsReceiver"

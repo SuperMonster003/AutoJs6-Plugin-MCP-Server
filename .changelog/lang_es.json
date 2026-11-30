@@ -18,6 +18,9 @@
       "improvement": [
         "Al leer los ajustes de permisos de herramientas, un elemento que falte toma ahora su propio valor por defecto (antes algunos elementos quedaban fijos en desactivado); tras la actualización, cada interruptor de grupo sigue como estaba",
         "Tras denegar la autorización de captura de pantalla en el teléfono, o dejarla sin respuesta durante un minuto, las herramientas de captura de pantalla, OCR, búsqueda de imágenes y códigos de barras que leen la pantalla ya no vuelven a mostrar el diálogo de autorización durante 60 s en la misma sesión de cliente; devuelven al instante un error que explica el motivo y sugiere activar el servicio de accesibilidad de AutoJs6 o volver a intentarlo pasados 60 s (antes cada llamada volvía a mostrar el diálogo). Activar el servicio de accesibilidad u obtener la autorización por otra vía mientras tanto pone fin a la espera. La descripción de la herramienta screen_capture indica ahora que, tras la autorización, la proyección se mantiene hasta que se desactiva el interruptor \"Servidor MCP\" del cajón o se pulsa \"Detener\" en la notificación de captura de pantalla"
+      ],
+      "fix": [
+        "Cuando la apariencia del complemento no coincidía con la del sistema (por ejemplo, un sistema claro con el complemento siguiendo un AutoJs6 oscuro), la pantalla de inicio de un arranque en frío se mostraba primero con el modo del sistema y luego saltaba a la apariencia del complemento. Ahora el complemento comunica su apariencia al sistema, así que en Android 12 y posteriores, desde el segundo inicio después de instalarlo, la pantalla de inicio la usa desde el principio (en Android 11 y anteriores la pantalla de inicio sigue al sistema)"
       ]
     },
     "v1.3.1": {

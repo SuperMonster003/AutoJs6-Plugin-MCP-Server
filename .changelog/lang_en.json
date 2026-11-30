@@ -18,6 +18,9 @@
       "improvement": [
         "When the tool permission settings are read, a missing item now takes its own default value (a few items used to fall back to off); after the upgrade every group switch stays as it was",
         "Improved handling of a denied or unanswered screen capture consent: for 60 s after the consent is denied on the phone or left unanswered for a minute, the screenshot, OCR and screen-reading image search and barcode tools of the same client session no longer show the dialog again and return an error at once that says why and suggests enabling the AutoJs6 accessibility service or retrying after 60 s (previously every call showed the dialog again); enabling the accessibility service or getting consent another way ends the wait. The screen_capture tool description now says that after consent the projection stays on until the \"MCP Server\" switch in the drawer is turned off or \"Stop\" is tapped on the screen capture notification"
+      ],
+      "fix": [
+        "When the plugin appearance differs from the system (for example a light system with the plugin following a dark AutoJs6), the splash screen of a cold start was drawn in the system's night mode and then jumped to the plugin's. The plugin now tells the system its appearance, so on Android 12 and later, from the second start after installation, the splash screen uses it right away (on Android 11 and earlier the splash screen still follows the system)"
       ]
     },
     "v1.3.1": {

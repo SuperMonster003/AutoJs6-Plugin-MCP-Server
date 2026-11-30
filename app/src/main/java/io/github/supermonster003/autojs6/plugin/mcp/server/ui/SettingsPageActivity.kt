@@ -30,7 +30,8 @@ import io.github.supermonster003.autojs6.plugin.mcp.server.R
 
 /** Native widgets keep API 24 support and inherit Android accessibility/keyboard behavior. */
 abstract class SettingsPageActivity : Activity() {
-    protected lateinit var appearance: HostAppearance
+    private lateinit var pageAppearance: PageAppearance
+    protected val appearance: HostAppearance get() = pageAppearance.current
     protected lateinit var content: LinearLayout
     protected lateinit var toolbar: Toolbar
     private var backButton: ImageButton? = null
@@ -47,14 +48,22 @@ abstract class SettingsPageActivity : Activity() {
     private val selectionTint get() = ColorStateList(controlStates, intArrayOf(blend(surface, secondary, .3f), controlColor, secondary))
 
     override fun attachBaseContext(newBase: Context) {
-        appearance = HostAppearance.read(newBase)
+        pageAppearance = PageAppearance(this, newBase)
         super.attachBaseContext(appearance.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(appearance.themeResource)
         super.onCreate(savedInstanceState)
+        pageAppearance.created()
     }
+
+    override fun onDestroy() {
+        pageAppearance.destroyed()
+        super.onDestroy()
+    }
+
+    protected fun appearanceChanged(): Boolean = pageAppearance.changed()
 
     protected fun page(titleText: String) {
         title = titleText
