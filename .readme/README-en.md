@@ -439,7 +439,7 @@ The project code is licensed under the [Mozilla Public License 2.0](https://gith
 ******
 
 - AutoJs6 project: https://github.com/SuperMonster003/AutoJs6
-- AutoJs6 documentation: https://docs.autojs6.com
+- AutoJs6 documentation: https://supermonster003.github.io/AutoJs6-Documentation
 - Model Context Protocol specification: https://modelcontextprotocol.io
 - Third-party notices: https://github.com/SuperMonster003/AutoJs6-Plugin-MCP-Server/blob/master/THIRD_PARTY_NOTICES.md
 

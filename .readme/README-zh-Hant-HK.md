@@ -439,7 +439,7 @@ app/src/main/res/raw-*/plugin_instruction.md
 ******
 
 - AutoJs6 專案: https://github.com/SuperMonster003/AutoJs6
-- AutoJs6 文件: https://docs.autojs6.com
+- AutoJs6 文件: https://supermonster003.github.io/AutoJs6-Documentation
 - Model Context Protocol 規範: https://modelcontextprotocol.io
 - 第三方聲明: https://github.com/SuperMonster003/AutoJs6-Plugin-MCP-Server/blob/master/THIRD_PARTY_NOTICES.md
 

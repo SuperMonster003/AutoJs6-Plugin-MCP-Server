@@ -3,7 +3,7 @@
   "repo_slug": "SuperMonster003/AutoJs6-Plugin-MCP-Server",
   "icon_alt": "autojs6-plugin-mcp-server-ic-launcher",
   "autojs6_url": "https://github.com/SuperMonster003/AutoJs6",
-  "docs_autojs6_url": "https://docs.autojs6.com",
+  "docs_autojs6_url": "https://supermonster003.github.io/AutoJs6-Documentation",
   "mcp_spec_url": "https://modelcontextprotocol.io",
   "license_url": "{{ repo_url }}/blob/master/LICENSE",
   "third_party_notices_url": "{{ repo_url }}/blob/master/THIRD_PARTY_NOTICES.md",

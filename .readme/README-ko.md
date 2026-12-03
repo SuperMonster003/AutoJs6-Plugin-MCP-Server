@@ -439,7 +439,7 @@ app/src/main/res/raw-*/plugin_instruction.md
 ******
 
 - AutoJs6 프로젝트: https://github.com/SuperMonster003/AutoJs6
-- AutoJs6 문서: https://docs.autojs6.com
+- AutoJs6 문서: https://supermonster003.github.io/AutoJs6-Documentation
 - Model Context Protocol 사양: https://modelcontextprotocol.io
 - 서드파티 고지: https://github.com/SuperMonster003/AutoJs6-Plugin-MCP-Server/blob/master/THIRD_PARTY_NOTICES.md
 

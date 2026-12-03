@@ -439,7 +439,7 @@ app/src/main/res/raw-*/plugin_instruction.md
 ******
 
 - Проект AutoJs6: https://github.com/SuperMonster003/AutoJs6
-- Документация AutoJs6: https://docs.autojs6.com
+- Документация AutoJs6: https://supermonster003.github.io/AutoJs6-Documentation
 - Спецификация Model Context Protocol: https://modelcontextprotocol.io
 - Уведомления о сторонних компонентах: https://github.com/SuperMonster003/AutoJs6-Plugin-MCP-Server/blob/master/THIRD_PARTY_NOTICES.md
 
