@@ -319,7 +319,7 @@ default endpoint: http://127.0.0.1:9637/mcp
 
 ******
 
-外掛的規劃與進度以可勾選清單的形式維護在 ROADMAP.md 中, 按階段組織並附有驗收條件與證據等級. 未勾選條目表達的是意圖而非目前能力; 歡迎透過 Issues 討論.
+外掛的開發階段以可勾選清單的形式記錄在 ROADMAP.md 中, 按階段組織並附有驗收條件與證據等級. 已實現能力以上文與 ROADMAP 勾選條目為準; P8 公網隧道與 OAuth 2.1 等未勾選條目沒有實施.
 
 - [檢視 ROADMAP.md](https://github.com/SuperMonster003/AutoJs6-Plugin-MCP-Server/blob/master/ROADMAP.md)
 

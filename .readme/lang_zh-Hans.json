@@ -100,7 +100,7 @@
   "p_plugin_interface": "以下信息面向 AutoJs6 宿主与插件开发者; 宿主使用这些标识发现插件并协商兼容性",
   "p_contract_service": "`McpServerPluginService` 在 `:mcp_server` 进程中实现宿主 mcp-server-api 契约 `{{ plugin_aidl_interface }}`, 响应 `{{ plugin_service_action }}` (category `{{ plugin_service_category }}`). `McpServerPluginInfoService` 以 PluginInfo 响应 `{{ plugin_info_action }}`. `WakeActivity` 供宿主激活插件.",
   "h3_roadmap": "路线图",
-  "p_roadmap": "插件的规划与进度以可勾选清单的形式维护在 ROADMAP.md 中, 按阶段组织并附有验收条件与证据等级. 未勾选条目表达的是意图而非当前能力; 欢迎通过 Issues 讨论.",
+  "p_roadmap": "插件的开发阶段以可勾选清单的形式记录在 ROADMAP.md 中, 按阶段组织并附有验收条件与证据等级. 已实现能力以上文与 ROADMAP 勾选条目为准; P8 公网隧道与 OAuth 2.1 等未勾选条目没有实施.",
   "text_link_roadmap": "查看 ROADMAP.md",
   "h3_release_history": "发行历史",
   "h5_for_more_release_history": "更多发行历史",

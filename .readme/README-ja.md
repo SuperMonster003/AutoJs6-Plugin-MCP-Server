@@ -319,7 +319,7 @@ default endpoint: http://127.0.0.1:9637/mcp
 
 ******
 
-プラグインの計画と進捗は ROADMAP.md にチェック可能なリストとして管理され, 段階ごとに受け入れ基準と証拠レベルが付いています. 未チェックの項目は現在の機能ではなく意図を表します. Issues での議論を歓迎します.
+プラグインの開発段階は ROADMAP.md にチェック可能なリストとして記録され, 段階ごとに受け入れ基準と証拠レベルが付いています. 実装済みの機能は上記と ROADMAP のチェック済み項目のとおりです. P8 公開トンネルと OAuth 2.1 などの未チェック項目は実装されていません.
 
 - [ROADMAP.md を見る](https://github.com/SuperMonster003/AutoJs6-Plugin-MCP-Server/blob/master/ROADMAP.md)
 

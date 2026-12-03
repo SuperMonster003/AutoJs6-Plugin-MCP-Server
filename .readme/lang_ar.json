@@ -100,7 +100,7 @@
   "p_plugin_interface": "المعلومات التالية موجهة لمطوري مضيف AutoJs6 والمكونات الإضافية; يستخدم المضيف هذه المعرفات لاكتشاف المكون الإضافي والتفاوض على التوافق",
   "p_contract_service": "ينفذ `McpServerPluginService` عقد mcp-server-api للمضيف `{{ plugin_aidl_interface }}` في العملية `:mcp_server` ويستجيب إلى `{{ plugin_service_action }}` (category `{{ plugin_service_category }}`). يستجيب `McpServerPluginInfoService` إلى `{{ plugin_info_action }}` باستخدام PluginInfo. يسمح `WakeActivity` للمضيف بتنشيط الإضافة.",
   "h3_roadmap": "خارطة الطريق",
-  "p_roadmap": "تدار خطط المكون الإضافي وتقدمه كقائمة قابلة للتحقق في ROADMAP.md, منظمة حسب المرحلة مع معايير القبول ومستويات الأدلة. تعبر البنود غير المحددة عن النية لا عن القدرات الحالية; والنقاش عبر Issues موضع ترحيب.",
+  "p_roadmap": "تُسجَّل مراحل تطوير المكون الإضافي كقائمة قابلة للتحقق في ROADMAP.md, منظمة حسب المرحلة مع معايير القبول ومستويات الأدلة. القدرات المنفذة هي ما ورد أعلاه والبنود المؤشرة في ROADMAP; أما البنود غير المؤشرة مثل P8 (النفق العام و OAuth 2.1) فلم تُنفذ.",
   "text_link_roadmap": "عرض ROADMAP.md",
   "h3_release_history": "سجل الإصدارات",
   "h5_for_more_release_history": "لمزيد من سجل الإصدارات",

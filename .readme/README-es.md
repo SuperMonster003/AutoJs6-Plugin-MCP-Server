@@ -319,7 +319,7 @@ default endpoint: http://127.0.0.1:9637/mcp
 
 ******
 
-Los planes y el progreso del plugin se mantienen como una lista verificable en ROADMAP.md, organizada por fases con criterios de aceptación y niveles de evidencia. Los elementos sin marcar expresan intención y no capacidades actuales; la discusión mediante Issues es bienvenida.
+Las fases de desarrollo del plugin se registran como una lista verificable en ROADMAP.md, organizada por fases con criterios de aceptación y niveles de evidencia. Las capacidades anteriores y los elementos marcados de ROADMAP reflejan lo implementado; los elementos sin marcar, como P8 túnel público y OAuth 2.1, no se implementaron.
 
 - [Ver ROADMAP.md](https://github.com/SuperMonster003/AutoJs6-Plugin-MCP-Server/blob/master/ROADMAP.md)
 

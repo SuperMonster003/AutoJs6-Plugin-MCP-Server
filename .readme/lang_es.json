@@ -100,7 +100,7 @@
   "p_plugin_interface": "La siguiente información está dirigida a desarrolladores del anfitrión AutoJs6 y de plugins; el anfitrión usa estos identificadores para descubrir el plugin y negociar la compatibilidad",
   "p_contract_service": "`McpServerPluginService` implementa el contrato mcp-server-api del host `{{ plugin_aidl_interface }}` en el proceso `:mcp_server` y responde a `{{ plugin_service_action }}` (category `{{ plugin_service_category }}`). `McpServerPluginInfoService` responde a `{{ plugin_info_action }}` con PluginInfo. `WakeActivity` permite al host activar el plugin.",
   "h3_roadmap": "Hoja de ruta",
-  "p_roadmap": "Los planes y el progreso del plugin se mantienen como una lista verificable en ROADMAP.md, organizada por fases con criterios de aceptación y niveles de evidencia. Los elementos sin marcar expresan intención y no capacidades actuales; la discusión mediante Issues es bienvenida.",
+  "p_roadmap": "Las fases de desarrollo del plugin se registran como una lista verificable en ROADMAP.md, organizada por fases con criterios de aceptación y niveles de evidencia. Las capacidades anteriores y los elementos marcados de ROADMAP reflejan lo implementado; los elementos sin marcar, como P8 túnel público y OAuth 2.1, no se implementaron.",
   "text_link_roadmap": "Ver ROADMAP.md",
   "h3_release_history": "Historial de versiones",
   "h5_for_more_release_history": "Para más historial de versiones",

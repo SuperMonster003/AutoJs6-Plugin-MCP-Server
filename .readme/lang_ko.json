@@ -100,7 +100,7 @@
   "p_plugin_interface": "다음 정보는 AutoJs6 호스트와 플러그인 개발자를 위한 것입니다. 호스트는 이 식별자로 플러그인을 발견하고 호환성을 협상합니다",
   "p_contract_service": "`McpServerPluginService`는 `:mcp_server` 프로세스에서 호스트 mcp-server-api 계약 `{{ plugin_aidl_interface }}`를 구현하고 `{{ plugin_service_action }}` (category `{{ plugin_service_category }}`)에 응답합니다. `McpServerPluginInfoService`는 `{{ plugin_info_action }}`에 PluginInfo를 반환합니다. 호스트는 `WakeActivity`로 플러그인을 활성화합니다.",
   "h3_roadmap": "로드맵",
-  "p_roadmap": "플러그인의 계획과 진행 상황은 ROADMAP.md에 체크 가능한 목록으로 관리되며, 단계별로 수락 기준과 증거 수준이 함께 기록됩니다. 체크되지 않은 항목은 현재 기능이 아니라 의도를 나타냅니다. Issues를 통한 논의를 환영합니다.",
+  "p_roadmap": "플러그인의 개발 단계는 ROADMAP.md에 체크 가능한 목록으로 기록되어 있으며, 단계별로 수락 기준과 증거 수준이 함께 기록됩니다. 구현된 기능은 위 내용과 ROADMAP의 체크된 항목이 기준입니다. P8 공개 터널과 OAuth 2.1 등 체크되지 않은 항목은 구현되지 않았습니다.",
   "text_link_roadmap": "ROADMAP.md 보기",
   "h3_release_history": "릴리스 기록",
   "h5_for_more_release_history": "더 많은 릴리스 기록",

@@ -319,7 +319,7 @@ default endpoint: http://127.0.0.1:9637/mcp
 
 ******
 
-插件的规划与进度以可勾选清单的形式维护在 ROADMAP.md 中, 按阶段组织并附有验收条件与证据等级. 未勾选条目表达的是意图而非当前能力; 欢迎通过 Issues 讨论.
+插件的开发阶段以可勾选清单的形式记录在 ROADMAP.md 中, 按阶段组织并附有验收条件与证据等级. 已实现能力以上文与 ROADMAP 勾选条目为准; P8 公网隧道与 OAuth 2.1 等未勾选条目没有实施.
 
 - [查看 ROADMAP.md](https://github.com/SuperMonster003/AutoJs6-Plugin-MCP-Server/blob/master/ROADMAP.md)
 
