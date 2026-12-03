@@ -6,7 +6,7 @@
 
 # v1.4.0
 
-###### 2026/11/26
+###### 2026/12/03
 
 * `Aviso` Tras desactivar "Exigir token de acceso en las conexiones de red local", cada ordenador que se conecte por primera vez por la red local debe confirmarse en el teléfono con "Permitir" (los ordenadores se distinguen por nombre de cliente y dirección IP, así que uno emparejado antes con el token se vuelve a preguntar una vez); tras confirmar, vuelve a conectar el cliente para ver las herramientas. Las conexiones por USB (adb forward) siempre requieren el token
 * `Función` La tarjeta "Conexión" al principio de la página de ajustes reúne ahora el interruptor "Permitir conexiones de red local" y las direcciones actuales del teléfono en la red local: se listan todas las interfaces de red, las direcciones se muestran con el puerto configurado aunque el servidor esté detenido, y una nota lo indica cuando el teléfono no está en ninguna red local. El nuevo botón "Copiar configuración del cliente" copia una configuración lista para usar para el cliente y la dirección que elijas; cuando incluye el token de acceso, la página recuerda guardarlo bien

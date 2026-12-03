@@ -331,7 +331,7 @@ The plugin's development phases are recorded as a checkable list in ROADMAP.md, 
 
 #### v1.4.0
 
-_2026/11/26_
+_2026/12/03_
 
 - `Hint` After you turn off "Require access token for local network connections", every computer that connects over the local network for the first time has to be confirmed with "Allow" on the phone (computers are told apart by client name and IP address, so one paired earlier with the token is asked once more); after confirming, reconnect in the client to see the tools. Connections over USB (adb forward) always need the token
 - `Feature` The "Connection" card at the top of the settings page now holds the "Allow local network connections" switch and the phone's current local network addresses: every network interface is listed, the addresses show for the configured port even while the server is stopped, and a note says so when the phone is not on a local network. The new "Copy client config" copies a ready-made configuration for the client and address you pick; when it contains the access token, the page reminds you to keep it safe

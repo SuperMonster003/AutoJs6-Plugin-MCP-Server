@@ -6,7 +6,7 @@
   "changelog_label_dependency": "Dependency",
   "$data": {
     "v1.4.0": {
-      "released_date": "2026/11/26",
+      "released_date": "2026/12/03",
       "hint": [
         "After you turn off \"Require access token for local network connections\", every computer that connects over the local network for the first time has to be confirmed with \"Allow\" on the phone (computers are told apart by client name and IP address, so one paired earlier with the token is asked once more); after confirming, reconnect in the client to see the tools. Connections over USB (adb forward) always need the token"
       ],
@@ -15,12 +15,12 @@
         "The \"Tool permissions\" card adds \"Allow all\" and \"Restore defaults\". \"Allow all\" first lists the risk of each item (coordinate gestures, file deletion, shell commands, root Shell and reading shared storage) and turns them all on only after you confirm (root Shell still has to be granted in AutoJs6); \"Restore defaults\" returns the built-in tool groups and those two switches to their defaults and leaves the plugin tools as they are",
         "New switch \"Require access token for local network connections\", on by default; turning it off asks for confirmation once more. While it is off, computers on the local network can connect without the token (a token they send is no longer checked), but each computer has to be confirmed on the phone first, and a computer that is not paired is refused everything except opening the connection; connections over USB (loopback) and other apps on the phone always need the token. Configurations copied for a local network address then leave the token out. The token is kept while the switch is off and is used again once it is back on, so clients set up with the token need no changes. The switch is exported and imported with the plugin settings"
       ],
+      "fix": [
+        "When the plugin appearance differs from the system (for example a light system with the plugin following a dark AutoJs6), the splash screen of a cold start was drawn in the system's night mode and then jumped to the plugin's. The plugin now tells the system its appearance, so on Android 12 and later, from the second start after installation, the splash screen uses it right away (on Android 11 and earlier the splash screen still follows the system)"
+      ],
       "improvement": [
         "When the tool permission settings are read, a missing item now takes its own default value (a few items used to fall back to off); after the upgrade every group switch stays as it was",
         "Improved handling of a denied or unanswered screen capture consent: for 60 s after the consent is denied on the phone or left unanswered for a minute, the screenshot, OCR and screen-reading image search and barcode tools of the same client session no longer show the dialog again and return an error at once that says why and suggests enabling the AutoJs6 accessibility service or retrying after 60 s (previously every call showed the dialog again); enabling the accessibility service or getting consent another way ends the wait. The screen_capture tool description now says that after consent the projection stays on until the \"MCP Server\" switch in the drawer is turned off or \"Stop\" is tapped on the screen capture notification"
-      ],
-      "fix": [
-        "When the plugin appearance differs from the system (for example a light system with the plugin following a dark AutoJs6), the splash screen of a cold start was drawn in the system's night mode and then jumped to the plugin's. The plugin now tells the system its appearance, so on Android 12 and later, from the second start after installation, the splash screen uses it right away (on Android 11 and earlier the splash screen still follows the system)"
       ]
     },
     "v1.3.1": {
