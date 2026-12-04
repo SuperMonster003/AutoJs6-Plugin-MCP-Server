@@ -6,7 +6,7 @@
 
 # v1.4.0
 
-###### 2026/12/03
+###### 2026/12/05
 
 * `Note` Une fois "Exiger le jeton d'accès pour les connexions du réseau local" désactivé, chaque ordinateur qui se connecte pour la première fois par le réseau local doit être confirmé sur le téléphone avec "Autoriser" (les ordinateurs sont distingués par nom de client et adresse IP, si bien qu'un ordinateur déjà appairé avec le jeton est redemandé une fois); après la confirmation, reconnectez le client pour voir les outils. Les connexions par USB (adb forward) demandent toujours le jeton
 * `Fonctionnalité` La carte "Connexion" en haut de la page des réglages réunit désormais l'interrupteur "Autoriser les connexions du réseau local" et les adresses actuelles du téléphone sur le réseau local: chaque interface réseau est listée, les adresses s'affichent avec le port configuré même quand le serveur est arrêté, et une note le signale quand le téléphone n'est sur aucun réseau local. Le nouveau bouton "Copier la configuration du client" copie une configuration prête à l'emploi pour le client et l'adresse choisis; quand elle contient le jeton d'accès, la page rappelle de le garder en lieu sûr
