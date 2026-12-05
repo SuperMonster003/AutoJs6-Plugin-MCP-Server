@@ -473,8 +473,11 @@ class McpServerHostSessionTest {
         assertEquals(1080, state.getInt("width"))
         broker.denyCapture = true
         val denied = post(toolsCallRequest(ToolCatalog.SCREEN_CAPTURE), sessionId).result()
-        assertEquals("CAPABILITY_DENIED", denied.getJSONObject("structuredContent").getJSONObject("error").getString("code"))
-        assertTrue(denied.toString().contains("approve AutoJs6"))
+        val deniedError = denied.getJSONObject("structuredContent").getJSONObject("error")
+        assertEquals("CAPABILITY_DENIED", deniedError.getString("code"))
+        // Decision D20: a denied consent starts the 60 s cooldown of the session, whose guidance points to the accessibility service.
+        assertTrue(denied.toString(), deniedError.getString("hint").contains("accessibility service"))
+        assertEquals(60_000L, deniedError.getLong("retryAfterMs"))
         ToolPermissionStore(context).save(ToolPermissions.DEFAULT.with(ToolGroup.SCREEN, false))
         val disabled = post(toolsCallRequest(ToolCatalog.SCREEN_CAPTURE), sessionId).result()
         assertEquals("TOOL_DISABLED", disabled.getJSONObject("structuredContent").getJSONObject("error").getString("code"))
